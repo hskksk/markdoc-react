@@ -17,6 +17,18 @@
   margin-bottom: 0;
 }
 
+/* Hosts such as GitHub Primer zero ul/ol padding. Markers then sit left of the text. */
+.markdoc-root ul,
+.markdoc-root ol {
+  margin: 0.75em 0;
+  padding-left: 2em;
+}
+
+.markdoc-root li > ul,
+.markdoc-root li > ol {
+  margin: 0.25em 0;
+}
+
 .markdoc-heading {
   scroll-margin-top: 5rem;
   font-weight: 600;
