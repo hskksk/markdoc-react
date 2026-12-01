@@ -24,6 +24,20 @@ Import the base styles once, in your app entry:
 import '@hskksk/markdoc-react/styles.css'
 ```
 
+## Preview on GitHub
+
+GitHub previews Markdown on blob pages and shows Markdoc files as source.
+[`userscript/github-markdoc.user.js`](userscript/github-markdoc.user.js) renders
+`.mdoc` and `.markdoc` blob pages with `MarkdocView`. It does nothing on
+`raw.githubusercontent.com` or on a `/raw/` URL.
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) or
+   [Greasemonkey](https://www.greasespot.net/).
+2. Open the raw script and accept the install prompt:
+   `https://github.com/hskksk/markdoc-react/raw/main/userscript/github-markdoc.user.js`
+
+`pnpm build:userscript` rebuilds that file from `MarkdocView`.
+
 ## Usage
 
 ```tsx

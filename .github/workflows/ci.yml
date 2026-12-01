@@ -23,3 +23,5 @@ jobs:
       - run: pnpm run test
 
       - run: pnpm run build
+
+      - run: git diff --exit-code -- userscript/github-markdoc.user.js

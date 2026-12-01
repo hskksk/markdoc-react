@@ -13,7 +13,11 @@
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    "baseUrl": ".",
+    "paths": {
+      "@hskksk/markdoc-react": ["./src/index.ts"]
+    }
   },
   "include": ["src"]
 }
