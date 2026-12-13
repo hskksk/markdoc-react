@@ -3,6 +3,7 @@ import * as echarts from 'echarts'
 import vegaEmbed from 'vega-embed'
 import {
   MarkdocReader,
+  type ProcessDocumentV1,
   createChartRenderer,
   createCytoscapeGraphHandler,
   createEChartsChartHandler,
@@ -275,11 +276,27 @@ Markdoc の chart / graph タグも同じ Reader で並べられます。
 {% /visual %}
 `
 
+const orderDocument = orderProcess as ProcessDocumentV1
+const processExample: ProcessDocumentV1 = {
+  ...orderDocument,
+  view: { initial: 'process', orientation: 'top-down', showConfidence: true },
+  metrics: [{
+    id: 'illustrative-work', model: orderDocument.model.identity,
+    observations: [
+      { id: 'verify-work', target: { kind: 'node', id: 'verify' }, label: '内容の検証', value: 480 },
+      { id: 'review-work', target: { kind: 'node', id: 'review' }, label: '人による審査', value: 720 },
+    ].map(({ id, label, target, value }) => ({
+      id, label, target: { kind: 'node', id: target.id }, value, measure: 'workDuration',
+      unit: 's', basis: 'illustrative', statistic: 'point', scope: '説明用の仮定', evidenceIds: [],
+    })),
+  }],
+}
+
 const processAppendix = [
   '## 業務プロセス', '',
   '{% process version="1" alt="受注の確認から登録まで。データ操作と根拠を切り替えて確認できます。" %}',
   '```json',
-  JSON.stringify(orderProcess, null, 2),
+  JSON.stringify(processExample, null, 2),
   '```',
   '{% /process %}',
 ].join('\n')

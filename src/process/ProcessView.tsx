@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Tab, Tabs } from '../components/Tabs'
 import { getAvailableProcessViews, getProcessElement, projectProcessData, projectProcessEvidence } from './projection'
 import type { ElementRef, EvidenceRef, Id, ProcessDocumentV1, ScopeRef, ViewOptions } from './types'
+import { ProcessAnalysisView } from './views/ProcessAnalysisView'
 import { ProcessDataView } from './views/ProcessDataView'
 import { ProcessDiagram } from './views/ProcessDiagram'
 import { ProcessEvidenceView } from './views/ProcessEvidenceView'
@@ -99,7 +100,7 @@ export function ProcessView({ document, alt, theme, state, defaultState, onState
         update({ orientation: event.target.value === 'left-right' ? 'left-right' : 'top-down' })}>
         <option value="top-down">Top to bottom</option><option value="left-right">Left to right</option>
       </select></label>
-      {active === 'process' && <label>Zoom <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>
+      {(active === 'process' || active === 'analysis') && <label>Zoom <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>
         <option value={0.75}>75%</option><option value={1}>100%</option><option value={1.25}>125%</option>
         <option value={1.5}>150%</option><option value={2}>200%</option>
       </select></label>}
@@ -132,6 +133,9 @@ export function ProcessView({ document, alt, theme, state, defaultState, onState
           {selectedEvidence && view?.showConfidence && <p>Confidence {selectedEvidence.confidence} · {selectedEvidence.evidence.length} evidence references</p>}
         </>}
         {id === 'data' && <ProcessDataView model={model} graphId={graphId} selection={currentSelection} onElementSelect={selectElement} />}
+        {id === 'analysis' && document.metrics && <ProcessAnalysisView model={model} metrics={document.metrics}
+          alt={alt} graphId={graphId} orientation={requested.orientation} theme={theme} zoom={zoom}
+          selectedElement={currentSelection} onElementSelect={selectElement} onOpenSubprocess={openGraph} />}
         {id === 'evidence' && <ProcessEvidenceView model={model} graphId={graphId} selection={currentSelection}
           onElementSelect={selectElement} onEvidenceSelect={onEvidenceSelect} />}
       </Tab>)}

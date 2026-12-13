@@ -41,6 +41,7 @@ export function projectProcessEvidence(model: ProcessModelV1, graphId: Id) {
 
 export function getAvailableProcessViews(document: ProcessDocumentV1): ViewOptions['initial'][] {
   const supported: ViewOptions['initial'][] = ['process', 'data', 'evidence']
+  if (document.metrics?.some(set => set.observations.length > 0)) supported.push('analysis')
   const enabled = document.view?.enabled
   return supported.filter(id => id === 'process' || !enabled || enabled.includes(id))
 }

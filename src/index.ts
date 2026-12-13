@@ -92,3 +92,4 @@ export { ProcessDiagram, type ProcessDiagramProps } from './process/views/Proces
 export { ProcessView, type ProcessViewProps, type ProcessViewState, type ProcessSelection } from './process/ProcessView'
 export { ProcessDataView, type ProcessDataViewProps } from './process/views/ProcessDataView'
 export { ProcessEvidenceView, type ProcessEvidenceViewProps } from './process/views/ProcessEvidenceView'
+export { ProcessAnalysisView, type ProcessAnalysisViewProps } from './process/views/ProcessAnalysisView'
