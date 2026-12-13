@@ -11,4 +11,4 @@ export { childText } from './childText'
 export { slugify } from './slugify'
 
 export * from './section-visual/section-visual-server'
-export { parseVisualSpec } from './section-visual/parse-visual'
+export { parseVisualSpec, type VisualResult } from './section-visual/parse-visual'

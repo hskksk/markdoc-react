@@ -61,11 +61,12 @@ export function DocumentView({ source }: { source: string }) {
 | `diagram` | `{% diagram %}` + fenced block, `{% diagram source="..." /%}`, or a plain body | `type="d2"` or a `d2` fence. A fence keeps indentation; a plain body does not |
 | `chart` | `{% chart engine="echarts" %}` + JSON fence or body | `engine` is `echarts` or `vega-lite`. Optional `height` (e.g. `360` or `40vh`) |
 | `graph` | `{% graph engine="cytoscape" %}` + JSON fence or body | `engine` is `cytoscape`. Optional `height` |
+| `visual` | `{% visual engine="article-visual" version="1" alt="…" %}` + JSON fence | semantic figure; `alt` is required. See [Article visuals](#article-visuals) |
 
 `{% math %}` renders a `<span>`, including when `display` is true, so it can sit
 inside a paragraph. `$...$` is not parsed.
 
-Block tags (`callout`, `tabs`, `details`, `diagram`, `chart`, `graph`) need to be their own block,
+Block tags (`callout`, `tabs`, `details`, `diagram`, `chart`, `graph`, `visual`) need to be their own block,
 with the body on the following lines. A single-line tag is inline Markdown, and
 the browser will not keep a block element inside a paragraph.
 
@@ -101,6 +102,62 @@ Highlighted HTML, diagram SVG, and chart/graph canvases are inserted from the ad
 `createMermaidRenderer` initializes Mermaid with `securityLevel: 'strict'`.
 Treat that HTML as trusted to the same degree as the highlighter or diagram
 library. Markdoc itself escapes raw HTML in the document.
+
+### Article visuals
+
+`{% visual %}` draws a semantic figure from structured JSON: cards, sequence,
+interaction, comparison, pros/cons, hierarchy, flow, matrix, and chart. The
+renderer owns layout, color, and accessibility, so the payload cannot set CSS,
+coordinates, URLs, or raw SVG. `alt` is required (1–240 characters) and is used
+as the figure description and the fallback text.
+
+~~~mdoc
+{% visual engine="article-visual" version="1" alt="検証を通過した入力だけを出力する" %}
+```json
+{
+  "type": "flow",
+  "title": "検証を通過した入力だけを出力する",
+  "nodes": [
+    { "id": "input", "label": "入力" },
+    { "id": "check", "label": "検証", "emphasis": true },
+    { "id": "output", "label": "出力" }
+  ],
+  "edges": [
+    { "from": "input", "to": "check" },
+    { "from": "check", "to": "output" }
+  ]
+}
+```
+{% /visual %}
+~~~
+
+The body must be a single `json` fence. If a JSON string may contain Markdoc
+tag syntax (`{% … %}`), add `{% process=false %}` to the fence info so Markdoc
+does not tokenize it:
+
+~~~mdoc
+```json {% process=false %}
+{"type":"cards","title":"Tags stay literal","items":[{"label":"Use {% badge %}x{% /badge %}"},{"label":"Plain"}]}
+```
+~~~
+
+Validation is shared with the server entry. `parseVisualSpec(engine, version,
+alt, source)` returns `{ ok: true, spec }` or `{ ok: false, issues }`, and
+`validateArticleVisualSpecV1` exposes the schema-only check. The same helpers
+are available from `@hskksk/markdoc-react/server` and the legacy
+`@hskksk/markdoc-react/section-visual` subpath. Limits include a 64 KiB UTF-8
+budget, nesting depth 8, forbidden `__proto__` / `constructor` keys, finite
+numbers, per-type item counts, and at most two emphasis items.
+
+An invalid payload, unknown engine, or unsupported version renders a local
+fallback with the `alt` text and keeps the rest of the document visible; it is
+never guessed or partially drawn. `Markdoc.validate` reports the same issues,
+so a strict CI check can fail on invalid content without breaking normal
+reading.
+
+`styles.css` includes the visual styles. The `theme="dark"` prop switches the
+figure palette, and hosts can override the `--markdoc-*` tokens (for example
+`--markdoc-accent`, `--markdoc-fg`, `--markdoc-panel`, `--markdoc-av-blue`).
 
 ### Injecting highlighting, diagrams, and math
 
