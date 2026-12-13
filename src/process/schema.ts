@@ -2,10 +2,10 @@ import schema from './process-v1.schema.json'
 import { json, ValidationError } from '../visualization/validation'
 import type { ProcessIssue } from './types'
 
-export const processDocumentSchemaV1 = schema
 export const PROCESS_LIMITS = { bytes: 65536, depth: 8, graphNodes: 60, graphEdges: 120, subprocessDepth: 4, traceEvents: 300, metricObservations: 240 } as const
 type Schema = { $ref?:string; type?:string; const?:unknown; enum?:unknown[]; oneOf?:Schema[]; properties?:Record<string,Schema>; required?:string[]; additionalProperties?:boolean; items?:Schema; minItems?:number; maxItems?:number; minLength?:number; maxLength?:number; pattern?:string; minimum?:number }
-const definitions = schema.$defs as Record<string,Schema>
+export const processDocumentSchemaV1: Schema & { $schema: string; $defs: Record<string,Schema> } = schema as unknown as Schema & { $schema: string; $defs: Record<string,Schema> }
+const definitions = processDocumentSchemaV1.$defs
 const err=(path:string,message:string,code='schema'):ProcessIssue=>({path,code,message,severity:'error'})
 
 /** Clone plain JSON without invoking getters, toJSON or inherited properties. */
