@@ -7,3 +7,7 @@ export { getAvailableProcessViews, getProcessElement, projectProcessData, projec
 export { renderProcessSvg, renderProcessHtml, type ProcessStaticOptions } from './static'
 export { compareProcessMetrics, computeProcessCriticalPath, getProcessMetricRows, projectProcessBottleneck } from './metrics'
 export type { ProcessMetricCompatibility, ProcessCriticalPathResult } from './metrics'
+export { diffProcessModels } from './diff'
+export type { ProcessDiff, ProcessDiffRow, ProcessDiffElement, ProcessDiffField, ProcessDiffEvidence } from './diff'
+export { projectProcessTrace, projectProcessTraces } from './trace'
+export type { ProcessTrace, ProcessTraceGroup, ProcessTraceEvent } from './trace'

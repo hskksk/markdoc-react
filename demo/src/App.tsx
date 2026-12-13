@@ -280,6 +280,24 @@ const orderDocument = orderProcess as ProcessDocumentV1
 const processExample: ProcessDocumentV1 = {
   ...orderDocument,
   view: { initial: 'process', orientation: 'top-down', showConfidence: true },
+  comparison: {
+    mode: 'revision',
+    baseline: {
+      ...orderDocument.model,
+      identity: { ...orderDocument.model.identity, revision: '0' },
+      nodes: orderDocument.model.nodes.map(node => node.id === 'verify' ? { ...node, label: '注文内容を確認する' } : node),
+    },
+  },
+  traces: [{
+    id: 'example-order-case', model: orderDocument.model.identity, caseLabel: '例示の受注記録',
+    completeness: 'partial',
+    events: [
+      { id: 'order-arrived', nodeId: 'start', label: '注文到着', at: '2026-04-01T09:00:00Z', evidenceIds: [] },
+      { id: 'order-submitted', nodeId: 'submit', label: '受付', at: '2026-04-01T09:01:00Z', after: ['order-arrived'], evidenceIds: [] },
+      { id: 'unknown-signal', label: '対応先が不明の通知', evidenceIds: [] },
+    ],
+    traversedEdgeIds: ['e1'],
+  }],
   metrics: [{
     id: 'illustrative-work', model: orderDocument.model.identity,
     observations: [

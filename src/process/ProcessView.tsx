@@ -6,6 +6,8 @@ import { ProcessAnalysisView } from './views/ProcessAnalysisView'
 import { ProcessDataView } from './views/ProcessDataView'
 import { ProcessDiagram } from './views/ProcessDiagram'
 import { ProcessEvidenceView } from './views/ProcessEvidenceView'
+import { ProcessDiffView } from './views/ProcessDiffView'
+import { ProcessTraceView } from './views/ProcessTraceView'
 
 export type ProcessSelection = { side: 'current' | 'baseline'; element: ElementRef }
 export interface ProcessViewState {
@@ -74,10 +76,13 @@ export function ProcessView({ document, alt, theme, state, defaultState, onState
     onStateChange?.(next)
   }
 
-  function selectElement(element: ElementRef) {
-    const selection: ProcessSelection = { side: 'current', element }
-    update({ selection })
+  function select(selection: ProcessSelection, selectedGraphId?: Id) {
+    update({ selection, graphId: selectedGraphId ?? graphId })
     onElementSelect?.(selection)
+  }
+
+  function selectElement(element: ElementRef, selectedGraphId?: Id) {
+    select({ side: 'current', element }, selectedGraphId)
   }
 
   function openGraph(id: Id) {
@@ -136,6 +141,12 @@ export function ProcessView({ document, alt, theme, state, defaultState, onState
         {id === 'analysis' && document.metrics && <ProcessAnalysisView model={model} metrics={document.metrics}
           alt={alt} graphId={graphId} orientation={requested.orientation} theme={theme} zoom={zoom}
           selectedElement={currentSelection} onElementSelect={selectElement} onOpenSubprocess={openGraph} />}
+        {id === 'diff' && document.comparison && <ProcessDiffView model={model} comparison={document.comparison}
+          alt={alt} graphId={graphId} orientation={requested.orientation} theme={theme} selection={requested.selection ?? null}
+          onElementSelect={select} onEvidenceSelect={onEvidenceSelect} />}
+        {id === 'trace' && document.traces && <ProcessTraceView model={model} traces={document.traces}
+          alt={alt} graphId={graphId} orientation={requested.orientation} theme={theme} selection={currentSelection ?? null}
+          onElementSelect={selectElement} onGraphChange={openGraph} onEvidenceSelect={onEvidenceSelect} />}
         {id === 'evidence' && <ProcessEvidenceView model={model} graphId={graphId} selection={currentSelection}
           onElementSelect={selectElement} onEvidenceSelect={onEvidenceSelect} />}
       </Tab>)}
