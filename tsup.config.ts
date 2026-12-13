@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/server.ts'],
+  entry: { index: 'src/index.ts', server: 'src/server.ts', 'section-visual-server': 'src/section-visual/section-visual-server.ts' },
   format: ['esm'],
   target: 'es2022',
   dts: true,

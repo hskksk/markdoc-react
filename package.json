@@ -32,7 +32,11 @@
       "import": "./dist/server.js"
     },
     "./styles.css": "./dist/markdoc.css",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./section-visual": {
+      "types": "./dist/section-visual-server.d.ts",
+      "import": "./dist/section-visual-server.js"
+    }
   },
   "main": "./dist/index.js",
   "module": "./dist/index.js",

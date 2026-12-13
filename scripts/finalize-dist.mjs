@@ -8,7 +8,16 @@ const entry = resolve(dist, 'index.js')
 const serverEntry = resolve(dist, 'server.js')
 
 await mkdir(dist, { recursive: true })
-await copyFile(resolve(root, 'src/markdoc.css'), resolve(dist, 'markdoc.css'))
+const visualCss = await readFile(resolve(root, 'src/article-visual-board.css'), 'utf8')
+const baseCss = await readFile(resolve(root, 'src/markdoc.css'), 'utf8')
+// `styles.css` is a single file for consumers and the userscript, so inline the
+// visual stylesheet instead of emitting a relative `@import` that breaks when
+// the CSS is bundled or injected onto another origin.
+await writeFile(
+  resolve(dist, 'markdoc.css'),
+  `/* Article Visual engine (section-visuals sidecar) */\n${visualCss}\n${baseCss}`,
+)
+await copyFile(resolve(root, 'src/article-visual-board.css'), resolve(dist, 'article-visual-board.css'))
 
 const source = await readFile(entry, 'utf8')
 if (!source.startsWith('"use client"')) {
@@ -39,6 +48,7 @@ async function assertServerSafe(file, { entry = false, seen = new Set() } = {}) 
 }
 
 await assertServerSafe(serverEntry, { entry: true })
+await assertServerSafe(resolve(dist, 'section-visual-server.js'), { entry: true })
 
 // Resolve the public package subpath as consumers do, rather than relying only
 // on the expected dist filename. Avoid evaluating external CJS dependencies.
@@ -50,4 +60,14 @@ if (resolvedServerEntry !== pathToFileURL(serverEntry).href) {
 const serverTypes = await readFile(resolve(dist, 'server.d.ts'), 'utf8')
 if (/['"]react(?:-dom)?(?:\/[^'"]*)?['"]/.test(serverTypes)) {
   throw new Error('dist/server.d.ts must not import react or react-dom')
+}
+
+const sectionVisualTypes = await readFile(resolve(dist, 'section-visual-server.d.ts'), 'utf8')
+if (/['"]react(?:-dom)?(?:\/[^'"]*)?['"]/.test(sectionVisualTypes)) {
+  throw new Error('dist/section-visual-server.d.ts must not import react or react-dom')
+}
+
+const bundledCss = await readFile(resolve(dist, 'markdoc.css'), 'utf8')
+if (!bundledCss.includes('.article-visual') || /@import\s+['"][^'"]*article-visual-board\.css['"]/.test(bundledCss)) {
+  throw new Error('dist/markdoc.css must inline the Article Visual styles')
 }

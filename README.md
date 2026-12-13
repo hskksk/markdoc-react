@@ -60,14 +60,138 @@ export function DocumentView({ source }: { source: string }) {
 | `math` | `{% math %}E = mc^2{% /math %}` | display math (`display` defaults to `true`). `display=false` for inline |
 | `diagram` | `{% diagram %}` + fenced block, `{% diagram source="..." /%}`, or a plain body | `type="d2"` or a `d2` fence. A fence keeps indentation; a plain body does not |
 | `chart` | `{% chart engine="echarts" %}` + JSON fence or body | `engine` is `echarts` or `vega-lite`. Optional `height` (e.g. `360` or `40vh`) |
+| `visual` | `{% visual engine="article-visual" version="1" alt="..." %}` + JSON fence | semantic diagrams; v2 adds six types |
+| `graphics` | `{% graphics version="1" alt="..." %}` + JSON fence | composable SVG primitives and automatic layout |
+| `model` | `{% model version="1" alt="..." %}` + JSON fence | bounded arithmetic, controls, outputs |
 | `graph` | `{% graph engine="cytoscape" %}` + JSON fence or body | `engine` is `cytoscape`. Optional `height` |
+| `visual` | `{% visual engine="article-visual" version="2" alt="…" %}` + JSON fence | Semantic v2 types; see below. `version="1"` keeps the existing payloads |
+| `graphics` | `{% graphics version="1" alt="…" %}` + JSON fence | Declarative SVG scene tree. No raw SVG/HTML/JS. See below |
 
 `{% math %}` renders a `<span>`, including when `display` is true, so it can sit
 inside a paragraph. `$...$` is not parsed.
 
-Block tags (`callout`, `tabs`, `details`, `diagram`, `chart`, `graph`) need to be their own block,
-with the body on the following lines. A single-line tag is inline Markdown, and
-the browser will not keep a block element inside a paragraph.
+Block tags (`callout`, `tabs`, `details`, `diagram`, `chart`, `graph`, `visual`)
+need to be their own block, with the body on the following lines. A single-line
+tag is inline Markdown, and the browser will not keep a block element inside a
+paragraph.
+
+### Semantic visualizations (v2)
+
+Use the `visual` tag when the point is a **semantic structure** — a cycle,
+distribution, bottleneck, stack, matrix, or breakdown — rather than a numeric
+chart. Reach for `chart` for general numbers, `graph` for engine-rendered
+node/edge networks, and `diagram` for freeform drawings or literal source. v2 is
+additive: `version="2"` adds the six types below and still accepts the existing
+v1 payloads. Every figure states provenance, units, and only the relationships
+the surrounding text supports.
+
+All six types share `type`, `title`, and optional `caption`.
+
+| Type | Fields | Notes |
+| --- | --- | --- |
+| `cycle` | `nodes [{id,label,detail?}]`, `edges [{from,to,label?,polarity?}]` | Directed cycles, branches, self-loops, and bidirectional pairs. `polarity` is `+`, `-`, or `unknown`. |
+| `distribution` | `axisLabel`, `unit?`, `basis`, `series [{label, points [{value,density}]}]` | Shared x/y scale. `basis` is `illustrative`, `observed`, or `modeled`. Values strictly increase; `density` is non-negative. |
+| `bottleneck` | `unit`, `stages [{id,label,capacity,required}]` | Shows the smallest `capacity / required` ratio. `required` is positive; describe tied minima as ties. |
+| `layers` | `layers [{label,detail?,items [{label,detail?}]}]` | Listed order is the stack order. Do not imply rank through color. |
+| `heatmap` | `rows [{id,label}]`, `columns [{id,label}]`, `cells [{row,column,value}]`, `scale` | `scale` is `{kind:"numeric",min,max}` or `{kind:"ordinal",values:[…]}`. A missing cell is `null`, not zero. |
+| `decomposition` | `mode`, `unit?`, `total {label,value?}`, `parts [{label,value?,children?}]` | `mode` is `structure` or `quantitative`. Quantitative values are non-negative and parts plus an explicit residual must sum to the total. |
+
+Cycle example with an edge label, polarity, a self-loop, and a bidirectional pair:
+
+````mdoc
+{% visual engine="article-visual" version="2" alt="睡眠不足が集中力を下げ、さらに睡眠不足を招く悪循環。焦りは睡眠不足を強める自己ループを持つ。" %}
+```json
+{
+  "type": "cycle",
+  "title": "睡眠不足は集中力を下げ、さらなる睡眠不足を招く",
+  "nodes": [
+    { "id": "sleep", "label": "睡眠不足" },
+    { "id": "focus", "label": "集中力低下" },
+    { "id": "anxiety", "label": "焦り" }
+  ],
+  "edges": [
+    { "from": "sleep", "to": "focus", "label": "注意力が落ちる", "polarity": "+" },
+    { "from": "focus", "to": "sleep", "label": "作業が長引く", "polarity": "+" },
+    { "from": "anxiety", "to": "sleep", "label": "寝つきが悪くなる", "polarity": "+" },
+    { "from": "anxiety", "to": "anxiety", "label": "自己強化", "polarity": "+" }
+  ]
+}
+```
+{% /visual %}
+````
+
+A self-loop (`from` equals `to`) is a valid edge and is drawn as a curve back to
+the same node. Label it, and label reciprocal pairs, so they are not mistaken for
+duplicate edges.
+
+Distribution example with two series, a common axis, and illustrative data:
+
+````mdoc
+{% visual engine="article-visual" version="2" alt="平日と休日の起床時刻の分布。平日は7時前後に集中し、休日は遅く広がる。例示データ、単位は時。" %}
+```json
+{
+  "type": "distribution",
+  "title": "平日と休日の起床時刻",
+  "axisLabel": "起床時刻",
+  "unit": "時",
+  "basis": "illustrative",
+  "caption": "説明用の例示データで、観測値ではない。",
+  "series": [
+    {
+      "label": "平日",
+      "points": [
+        { "value": 5.5, "density": 0.1 },
+        { "value": 6.5, "density": 0.8 },
+        { "value": 7.5, "density": 0.4 },
+        { "value": 8.5, "density": 0.1 }
+      ]
+    },
+    {
+      "label": "休日",
+      "points": [
+        { "value": 5.5, "density": 0.05 },
+        { "value": 6.5, "density": 0.3 },
+        { "value": 7.5, "density": 0.7 },
+        { "value": 8.5, "density": 0.5 }
+      ]
+    }
+  ]
+}
+```
+{% /visual %}
+````
+
+Both series share one axis and density scale. `basis: "illustrative"` and the
+caption say the data is illustrative; use `observed` or `modeled` only when that
+is true, and state the source in the text or caption.
+
+Validation and limits:
+
+- One block is at most 64 KiB of JSON, with nesting up to 8 levels.
+- v2 caps are 40 nodes / 80 edges for `cycle`. Type-specific limits are smaller:
+  distribution 1–6 series with 2–300 points each, bottleneck 1–20 stages, layers
+  1–12, heatmap 1–40 rows / 1–20 columns / 800 cells, decomposition 1–12 parts
+  with depth 4.
+- `alt` is required and must be 1–240 characters.
+- Unknown fields, unknown values, non-finite numbers, and forbidden keys are
+  rejected; the schema is a strict allowlist.
+- An unknown engine/version or an invalid spec renders the `alt` text with a
+  short fallback note instead of guessing.
+- For SSR, parse on the server with `parseVisualSpec` from
+  `@hskksk/markdoc-react/server` (the same server-safe entry as
+  `createMarkdocConfig`). It has no `"use client"` boundary.
+
+Accessibility and authoring checklist:
+
+- `alt` summarizes the figure's message; it is not a dump of the JSON or a repeat
+  of the title.
+- Show the unit, axis label, legend, scale, and provenance (`basis`, `caption`).
+- Long Japanese labels must wrap; keep node/layer labels short and move detail
+  into `detail` or `caption`.
+- Do not encode meaning only with color. Use labels, polarity, order, and shape
+  as well.
+- A missing heatmap cell is `null`; never write `0` for missing data.
+- Do not imply facts the text does not support.
 
 ### Fences and tags
 
@@ -101,6 +225,63 @@ Highlighted HTML, diagram SVG, and chart/graph canvases are inserted from the ad
 `createMermaidRenderer` initializes Mermaid with `securityLevel: 'strict'`.
 Treat that HTML as trusted to the same degree as the highlighter or diagram
 library. Markdoc itself escapes raw HTML in the document.
+
+### Article visuals
+
+`{% visual %}` draws a semantic figure from structured JSON: cards, sequence,
+interaction, comparison, pros/cons, hierarchy, flow, matrix, and chart. The
+renderer owns layout, color, and accessibility, so the payload cannot set CSS,
+coordinates, URLs, or raw SVG. `alt` is required (1–240 characters) and is used
+as the figure description and the fallback text.
+
+~~~mdoc
+{% visual engine="article-visual" version="1" alt="検証を通過した入力だけを出力する" %}
+```json
+{
+  "type": "flow",
+  "title": "検証を通過した入力だけを出力する",
+  "nodes": [
+    { "id": "input", "label": "入力" },
+    { "id": "check", "label": "検証", "emphasis": true },
+    { "id": "output", "label": "出力" }
+  ],
+  "edges": [
+    { "from": "input", "to": "check" },
+    { "from": "check", "to": "output" }
+  ]
+}
+```
+{% /visual %}
+~~~
+
+The body must be a single `json` fence. If a JSON string may contain Markdoc
+tag syntax (`{% … %}`), add `{% process=false %}` to the fence info so Markdoc
+does not tokenize it:
+
+~~~mdoc
+```json {% process=false %}
+{"type":"cards","title":"Tags stay literal","items":[{"label":"Use {% badge %}x{% /badge %}"},{"label":"Plain"}]}
+```
+~~~
+
+Validation is shared with the server entry. `parseVisualSpec(engine, version,
+alt, source)` returns `{ ok: true, spec }` or `{ ok: false, issues }` and is
+exported from `@hskksk/markdoc-react/server`. `parseArticleVisualSpecV1` and
+`validateArticleVisualSpecV1` are also available from the legacy
+`@hskksk/markdoc-react/section-visual` subpath. Limits include a 64 KiB UTF-8
+budget, nesting depth 8, forbidden `__proto__` / `constructor` keys, finite
+numbers, per-type item counts, and at most two emphasis items.
+
+An invalid payload, unknown engine, or unsupported version renders a local
+fallback with the `alt` text and keeps the rest of the document visible; it is
+never guessed or partially drawn. `Markdoc.validate` reports the same issues,
+so a strict CI check can fail on invalid content without breaking normal
+reading.
+
+`styles.css` includes the visual styles. `MarkdocView`'s `theme="dark"` prop
+switches the figure palette, and hosts can override the `--markdoc-*` tokens
+(for example `--markdoc-accent`, `--markdoc-fg`, `--markdoc-panel`,
+`--markdoc-av-blue`).
 
 ### Injecting highlighting, diagrams, and math
 
@@ -157,6 +338,36 @@ Vega-Lite specs omitting `width` / `height` default to **`width: "container"`**
 and the tag's `height` (or `"container"`), with `autosize` enabled so the chart
 fills the canvas and responds to layout changes.
 
+### Declarative graphics
+
+`graphics` composes figures from a closed set of primitives (`rect`, `circle`,
+`line`, `arrow`, `path`, `text`, `axis`, `group`, `row`, `column`, `grid`,
+`stack`). It never accepts raw SVG, HTML, CSS, URLs, or JavaScript. The payload
+is a JSON fence with a required `alt` attribute:
+
+```markdoc
+{% graphics version="1" alt="入力が検証を経て出力される流れ" %}
+```json
+{
+  "viewBox": [0, 0, 320, 100],
+  "elements": [
+    { "type": "rect", "id": "a", "x": 10, "y": 20, "width": 120, "height": 60, "tone": "primary" },
+    { "type": "text", "x": 70, "y": 50, "align": "center", "text": "入力" },
+    { "type": "rect", "id": "b", "x": 190, "y": 20, "width": 120, "height": 60 },
+    { "type": "arrow", "from": "a", "to": "b" }
+  ]
+}
+```
+{% /graphics %}
+```
+
+Arrows reference element or group `id`s in the same scene and connect to the
+nearest rectangle or circle edge. Text wraps with `maxWidth` (including CJK) and
+tone colors resolve through `--md-graphics-*` CSS variables. Invalid or
+unsupported input renders the `alt` text and keeps the surrounding document.
+Budgets: 200 nodes, depth 8, 500 path commands, 240 characters per text item,
+and 64 KiB per block.
+
 ### App-specific tags
 
 Extend the schema and the component map through the props:
@@ -207,6 +418,10 @@ const content = Markdoc.transform(
 )
 // pass `content` to a client component and call Markdoc.renderers.react there
 ```
+
+## Declarative visualization authoring
+
+See [the authoring guide](docs/visualization-authoring.md) and the [public demo catalog](demo/src/sample-visualizations.md). Validate documents before publishing with `validateDocumentVisualizations(source)` from `/server`. Invalid payloads degrade to alt text at render time. The engines do not evaluate arbitrary JavaScript or fetch external resources.
 
 ## Streaming LLM output
 

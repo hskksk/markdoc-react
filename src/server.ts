@@ -9,3 +9,15 @@ export { builtinTags } from './config/tags'
 export type { CreateMarkdocConfigOptions, FenceTagMode, MarkdocExtensions } from './config/types'
 export { childText } from './childText'
 export { slugify } from './slugify'
+
+export * from './section-visual/section-visual-server'
+export { parseVisualSpec, type VisualResult } from './section-visual/parse-visual'
+
+export { parseArticleVisualSpecV2, NEW_VISUAL_TYPES, type ArticleVisualSpecV2 } from './section-visual/parse-v2'
+
+export { parseGraphicsSpec, GRAPHICS_LIMITS, type GraphicsSpec } from './graphics/schema'
+
+export { parseModelSpec, type ModelSpec } from './model/schema'
+export { parseExpression, compileExpressions, evaluateExpression } from './model/expression'
+
+export { validateDocumentVisualizations, type DocumentVisualIssue } from './visualization/validate-document'
