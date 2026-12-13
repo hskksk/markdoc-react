@@ -80,4 +80,4 @@ export type { ArticleVisualSpecV1, SectionVisualEnvelope, VisualEngineDefinition
 export { Visual } from './components/Visual'
 
 export { Graphics } from './components/Graphics'
-export type { GraphicsSpec } from './graphics/schema'
+export { GRAPHICS_LIMITS, type GraphicsSpec } from './graphics/schema'

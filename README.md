@@ -62,6 +62,7 @@ export function DocumentView({ source }: { source: string }) {
 | `chart` | `{% chart engine="echarts" %}` + JSON fence or body | `engine` is `echarts` or `vega-lite`. Optional `height` (e.g. `360` or `40vh`) |
 | `graph` | `{% graph engine="cytoscape" %}` + JSON fence or body | `engine` is `cytoscape`. Optional `height` |
 | `visual` | `{% visual engine="article-visual" version="2" alt="…" %}` + JSON fence | Semantic v2 types; see below. `version="1"` keeps the existing payloads |
+| `graphics` | `{% graphics version="1" alt="…" %}` + JSON fence | Declarative SVG scene tree. No raw SVG/HTML/JS. See below |
 
 `{% math %}` renders a `<span>`, including when `display` is true, so it can sit
 inside a paragraph. `$...$` is not parsed.
@@ -333,6 +334,36 @@ spec, or a Cytoscape options object (with `elements`, plus optional `style` /
 Vega-Lite specs omitting `width` / `height` default to **`width: "container"`**
 and the tag's `height` (or `"container"`), with `autosize` enabled so the chart
 fills the canvas and responds to layout changes.
+
+### Declarative graphics
+
+`graphics` composes figures from a closed set of primitives (`rect`, `circle`,
+`line`, `arrow`, `path`, `text`, `axis`, `group`, `row`, `column`, `grid`,
+`stack`). It never accepts raw SVG, HTML, CSS, URLs, or JavaScript. The payload
+is a JSON fence with a required `alt` attribute:
+
+```markdoc
+{% graphics version="1" alt="入力が検証を経て出力される流れ" %}
+```json
+{
+  "viewBox": [0, 0, 320, 100],
+  "elements": [
+    { "type": "rect", "id": "a", "x": 10, "y": 20, "width": 120, "height": 60, "tone": "primary" },
+    { "type": "text", "x": 70, "y": 50, "align": "center", "text": "入力" },
+    { "type": "rect", "id": "b", "x": 190, "y": 20, "width": 120, "height": 60 },
+    { "type": "arrow", "from": "a", "to": "b" }
+  ]
+}
+```
+{% /graphics %}
+```
+
+Arrows reference element or group `id`s in the same scene and connect to the
+nearest rectangle or circle edge. Text wraps with `maxWidth` (including CJK) and
+tone colors resolve through `--md-graphics-*` CSS variables. Invalid or
+unsupported input renders the `alt` text and keeps the surrounding document.
+Budgets: 200 nodes, depth 8, 500 path commands, 240 characters per text item,
+and 64 KiB per block.
 
 ### App-specific tags
 

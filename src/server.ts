@@ -15,4 +15,4 @@ export { parseVisualSpec, type VisualResult } from './section-visual/parse-visua
 
 export { parseArticleVisualSpecV2, NEW_VISUAL_TYPES, type ArticleVisualSpecV2 } from './section-visual/parse-v2'
 
-export { parseGraphicsSpec, type GraphicsSpec } from './graphics/schema'
+export { parseGraphicsSpec, GRAPHICS_LIMITS, type GraphicsSpec } from './graphics/schema'

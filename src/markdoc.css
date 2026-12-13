@@ -767,4 +767,14 @@
   .md-visual-heat-ramp { width: 5rem; }
 }
 
-.md-graphics svg { display:block; width:100%; height:auto; overflow:visible; }
+.md-graphics {
+  --md-graphics-primary: #2563eb;
+  --md-graphics-accent: #9333ea;
+  --md-graphics-success: #0f766e;
+  --md-graphics-warning: #a16207;
+  --md-graphics-danger: #be123c;
+  --md-graphics-muted: #64748b;
+}
+.md-graphics__scroll { overflow: auto; max-width: 100%; overscroll-behavior: contain; }
+.md-graphics__scroll:focus-visible { outline: 2px solid color-mix(in srgb, currentColor 45%, transparent); outline-offset: 2px; border-radius: 0.25rem; }
+.md-graphics svg { display:block; width:100%; height:auto; max-height:min(80vh, 48rem); overflow:visible; }
