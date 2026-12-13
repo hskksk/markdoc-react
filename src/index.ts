@@ -72,3 +72,9 @@ export type {
   VizHandlerContext,
   VizMountResult,
 } from './adapters/types'
+
+export { SectionVisual, type SectionVisualProps } from './section-visual/SectionVisual'
+export { articleVisualEngine } from './section-visual/engine'
+export { ArticleVisualView } from './section-visual/ArticleVisualView'
+export type { ArticleVisualSpecV1, SectionVisualEnvelope, VisualEngineDefinition } from './section-visual/types'
+export { Visual } from './components/Visual'

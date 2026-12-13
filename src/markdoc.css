@@ -1,3 +1,5 @@
+@import './article-visual-board.css';
+
 :where(.markdoc-root) {
   --markdoc-border: color-mix(in srgb, currentColor 18%, transparent);
   --markdoc-muted: color-mix(in srgb, currentColor 60%, transparent);

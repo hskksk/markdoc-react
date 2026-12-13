@@ -9,3 +9,6 @@ export { builtinTags } from './config/tags'
 export type { CreateMarkdocConfigOptions, FenceTagMode, MarkdocExtensions } from './config/types'
 export { childText } from './childText'
 export { slugify } from './slugify'
+
+export * from './section-visual/section-visual-server'
+export { parseVisualSpec } from './section-visual/parse-visual'

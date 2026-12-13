@@ -9,6 +9,7 @@ const serverEntry = resolve(dist, 'server.js')
 
 await mkdir(dist, { recursive: true })
 await copyFile(resolve(root, 'src/markdoc.css'), resolve(dist, 'markdoc.css'))
+await copyFile(resolve(root, 'src/article-visual-board.css'), resolve(dist, 'article-visual-board.css'))
 
 const source = await readFile(entry, 'utf8')
 if (!source.startsWith('"use client"')) {
@@ -39,6 +40,7 @@ async function assertServerSafe(file, { entry = false, seen = new Set() } = {}) 
 }
 
 await assertServerSafe(serverEntry, { entry: true })
+await assertServerSafe(resolve(dist, 'section-visual-server.js'), { entry: true })
 
 // Resolve the public package subpath as consumers do, rather than relying only
 // on the expected dist filename. Avoid evaluating external CJS dependencies.
