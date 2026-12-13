@@ -19,3 +19,5 @@ export { parseGraphicsSpec, GRAPHICS_LIMITS, type GraphicsSpec } from './graphic
 
 export { parseModelSpec, type ModelSpec } from './model/schema'
 export { parseExpression, compileExpressions, evaluateExpression } from './model/expression'
+
+export { validateDocumentVisualizations, type DocumentVisualIssue } from './visualization/validate-document'

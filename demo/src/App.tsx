@@ -10,6 +10,7 @@ import {
   createVegaLiteChartHandler,
   mockTreemapAi,
 } from '@hskksk/markdoc-react'
+import visualizations from './sample-visualizations.md?raw'
 import dockerSample from './sample-docker.md?raw'
 
 const chartRenderer = createChartRenderer({
@@ -316,7 +317,7 @@ const graphicsAppendix = `
 {% /graphics %}
 `
 
-const source = dockerSample + vizAppendix + graphicsAppendix
+const source = dockerSample + vizAppendix + graphicsAppendix + '\n\n' + visualizations.replace(/^# /, '## ')
 
 export function App() {
   return (

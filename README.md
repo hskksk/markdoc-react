@@ -60,6 +60,9 @@ export function DocumentView({ source }: { source: string }) {
 | `math` | `{% math %}E = mc^2{% /math %}` | display math (`display` defaults to `true`). `display=false` for inline |
 | `diagram` | `{% diagram %}` + fenced block, `{% diagram source="..." /%}`, or a plain body | `type="d2"` or a `d2` fence. A fence keeps indentation; a plain body does not |
 | `chart` | `{% chart engine="echarts" %}` + JSON fence or body | `engine` is `echarts` or `vega-lite`. Optional `height` (e.g. `360` or `40vh`) |
+| `visual` | `{% visual engine="article-visual" version="1" alt="..." %}` + JSON fence | semantic diagrams; v2 adds six types |
+| `graphics` | `{% graphics version="1" alt="..." %}` + JSON fence | composable SVG primitives and automatic layout |
+| `model` | `{% model version="1" alt="..." %}` + JSON fence | bounded arithmetic, controls, outputs |
 | `graph` | `{% graph engine="cytoscape" %}` + JSON fence or body | `engine` is `cytoscape`. Optional `height` |
 | `visual` | `{% visual engine="article-visual" version="2" alt="…" %}` + JSON fence | Semantic v2 types; see below. `version="1"` keeps the existing payloads |
 | `graphics` | `{% graphics version="1" alt="…" %}` + JSON fence | Declarative SVG scene tree. No raw SVG/HTML/JS. See below |
@@ -415,6 +418,10 @@ const content = Markdoc.transform(
 )
 // pass `content` to a client component and call Markdoc.renderers.react there
 ```
+
+## Declarative visualization authoring
+
+See [the authoring guide](docs/visualization-authoring.md) and the [public demo catalog](demo/src/sample-visualizations.md). Validate documents before publishing with `validateDocumentVisualizations(source)` from `/server`. Invalid payloads degrade to alt text at render time. The engines do not evaluate arbitrary JavaScript or fetch external resources.
 
 ## Streaming LLM output
 
