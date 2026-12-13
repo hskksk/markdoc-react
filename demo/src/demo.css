@@ -6,6 +6,12 @@ body {
 }
 
 .demo-page {
+  color-scheme: dark;
+  --markdoc-border: #2a3544;
+  --markdoc-muted: #a9b6c6;
+  --markdoc-surface: #161d27;
+  --markdoc-gap: 1rem;
+  --markdoc-radius: 0.5rem;
   max-width: 1100px;
   margin: 0 auto;
   padding: 2rem 1.5rem 4rem;
@@ -21,8 +27,37 @@ body {
   --markdoc-surface: #161d27;
 }
 
-.demo-lede {
-  color: #9aa8b8;
-  margin: 0 0 2rem;
-  font-size: 0.95rem;
+.demo-page > .markdoc-tabs > .markdoc-tabs__list {
+  padding: 0.5rem;
+}
+
+.demo-width-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.demo-width-control select {
+  font: inherit;
+}
+
+.demo-layout-preview {
+  min-width: 0;
+}
+
+.demo-layout-preview[data-width='narrow'] {
+  max-width: 320px;
+  margin-inline: auto;
+}
+
+@media (max-width: 520px) {
+  .demo-page {
+    padding-inline: 0.75rem;
+  }
+
+  .demo-page > .markdoc-tabs > .markdoc-tabs__panel {
+    padding-inline: 0.65rem;
+  }
 }

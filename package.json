@@ -36,7 +36,12 @@
     "./section-visual": {
       "types": "./dist/section-visual-server.d.ts",
       "import": "./dist/section-visual-server.js"
-    }
+    },
+    "./process/server": {
+      "types": "./dist/process-server.d.ts",
+      "import": "./dist/process-server.js"
+    },
+    "./process/schema/v1.json": "./dist/process-v1.schema.json"
   },
   "main": "./dist/index.js",
   "module": "./dist/index.js",

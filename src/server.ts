@@ -21,3 +21,5 @@ export { parseModelSpec, type ModelSpec } from './model/schema'
 export { parseExpression, compileExpressions, evaluateExpression } from './model/expression'
 
 export { validateDocumentVisualizations, type DocumentVisualIssue } from './visualization/validate-document'
+
+export * from './process/server'

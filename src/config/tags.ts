@@ -1,10 +1,11 @@
 import Markdoc from '@markdoc/markdoc'
-import type { Config, Node, Schema, ValidationError } from '@markdoc/markdoc'
+import type { Config, Node, Schema, ValidationError } from '@markdoc/markdoc/dist/src/types.js'
 import { firstContentFence, resolveBlockSource } from './blockSource'
 
 import { parseVisualSpec } from '../section-visual/parse-visual'
 
 import { declarativeTag } from './declarativeTag'
+import { readProcessTag } from '../process/authoring'
 import { parseGraphicsSpec } from '../graphics/schema'
 
 import { parseModelSpec } from '../model/schema'
@@ -161,7 +162,28 @@ export const graphics = declarativeTag('Graphics', parseGraphicsSpec)
 
 export const model = declarativeTag('Model', parseModelSpec)
 
+export const process: Schema = {
+  render: 'Process',
+  attributes: {
+    version: { type: String, required: true },
+    alt: { type: String, required: true },
+  },
+  transform(node, config) {
+    const { alt, result } = readProcessTag(node, config)
+    return new Tag('Process', result.ok ? { alt, spec: result.spec } : { alt }, [])
+  },
+  validate(node, config) {
+    const { result } = readProcessTag(node, config)
+    return (result.ok ? result.warnings : result.issues).map(issue => ({
+      id: `process-${issue.code}`,
+      level: issue.severity,
+      message: `${issue.path}: ${issue.message}`,
+    }))
+  },
+}
+
 export const builtinTags: Record<string, Schema> = {
+  process,
   callout,
   tabs,
   tab,

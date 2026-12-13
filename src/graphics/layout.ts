@@ -1,12 +1,12 @@
+import { bounds as box, extent, intersectShapeRay, type Bounds } from '../visualization/geometry/coordinates'
 import { isGroup, type GraphicsSpec, type Leaf, type Node, type Point } from './schema'
-export type Bounds={x:number;y:number;width:number;height:number}
+export type { Bounds }
 export type Placed={node:Leaf;dx:number;dy:number;bounds:Bounds;opacity:number}
 type Layout={items:Placed[];bounds:Bounds;anchors:Map<string,Bounds>;shapes:Map<string,Node>}
 export type ArrowGeometry={start:Point;end:Point;label:Point;selfLoop:boolean;d:string}
 export const textSize={xs:10,sm:12,md:14,lg:18} as const
 const LINE_HEIGHT=1.25
 const WIDE=/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]|[\uD800-\uDBFF][\uDC00-\uDFFF]/
-const box=(x:number,y:number,width:number,height:number):Bounds=>({x,y,width,height})
 const center=(b:Bounds):Point=>[b.x+b.width/2,b.y+b.height/2]
 function hasShape(l:Layout){return l.items.some(i=>i.node.type!=='arrow')}
 
@@ -28,12 +28,6 @@ export function wrapText(value:string,size:number,maxWidth?:number):string[]{
  return out.length?out:['']
 }
 export function textLines(n:Extract<Leaf,{type:'text'}>):string[]{return wrapText(n.text,textSize[n.size],n.maxWidth)}
-
-function extent(b:Bounds[]):Bounds{
- if(!b.length)return box(0,0,0,0)
- const x=Math.min(...b.map(p=>p.x)),y=Math.min(...b.map(p=>p.y))
- return box(x,y,Math.max(...b.map(p=>p.x+p.width))-x,Math.max(...b.map(p=>p.y+p.height))-y)
-}
 
 function quadraticExtrema(p0:number,p1:number,p2:number):number[]{
  const denom=p0-2*p1+p2
@@ -173,15 +167,8 @@ function layout(n:Node,parentOpacity=1):Layout{
 export function layoutGraphics(spec:GraphicsSpec){return merge(spec.elements.map(n=>layout(n)))}
 
 function edge(bounds:Bounds,shape:Node|undefined,target:Point):Point{
- const c=center(bounds)
- const dx=target[0]-c[0],dy=target[1]-c[1]
- if(!dx&&!dy)return c
- if(shape?.type==='circle'){
-  const r=Math.min(bounds.width,bounds.height)/2,len=Math.hypot(dx,dy)
-  return[c[0]+dx/len*r,c[1]+dy/len*r]
- }
- const k=Math.min(dx?bounds.width/2/Math.abs(dx):Infinity,dy?bounds.height/2/Math.abs(dy):Infinity)
- return[c[0]+dx*k,c[1]+dy*k]
+ const point=intersectShapeRay(bounds,shape?.type==='circle'?'circle':'rectangle',{x:target[0],y:target[1]})
+ return[point.x,point.y]
 }
 
 type Resolved={point:Point;bounds?:Bounds;shape?:Node}
