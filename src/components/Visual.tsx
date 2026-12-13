@@ -3,7 +3,8 @@ import { parseArticleVisualSpecV2 } from '../section-visual/parse-v2'
 import { useMarkdocRuntime } from '../context/MarkdocProvider'
 import { SectionVisual } from '../section-visual/SectionVisual'
 import { articleVisualEngine } from '../section-visual/engine'
-import type { SectionVisualEnvelope, VisualEngineDefinition } from '../section-visual/types'
+import type { SectionVisualEnvelope } from '../section-visual/types'
+import type { VisualEngineDefinition } from '../section-visual/engine-types'
 
 export function Visual({ visual, alt }: { visual?: SectionVisualEnvelope; alt?: string }) {
   const { theme } = useMarkdocRuntime()

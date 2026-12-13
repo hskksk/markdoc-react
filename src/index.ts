@@ -76,7 +76,8 @@ export type {
 export { SectionVisual, type SectionVisualProps } from './section-visual/SectionVisual'
 export { articleVisualEngine } from './section-visual/engine'
 export { ArticleVisualView } from './section-visual/ArticleVisualView'
-export type { ArticleVisualSpecV1, SectionVisualEnvelope, VisualEngineDefinition } from './section-visual/types'
+export type { ArticleVisualSpecV1, SectionVisualEnvelope } from './section-visual/types'
+export type { VisualEngineDefinition } from './section-visual/engine-types'
 export { Visual } from './components/Visual'
 
 export { Graphics } from './components/Graphics'

@@ -779,12 +779,18 @@
 .md-graphics__scroll:focus-visible { outline: 2px solid color-mix(in srgb, currentColor 45%, transparent); outline-offset: 2px; border-radius: 0.25rem; }
 .md-graphics svg { display:block; width:100%; height:auto; max-height:min(80vh, 48rem); overflow:visible; }
 
-.md-model-controls { display:grid; gap:.8rem; margin-bottom:1rem; }
+.md-model-controls { display:grid; gap:.8rem; margin-bottom:1rem; min-width:0; }
 .md-model-controls label { display:block; font-weight:600; }
+.md-model-control { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.25rem .6rem; align-items:baseline; min-width:0; }
+.md-model-control label { overflow-wrap:anywhere; }
+.md-model-control output { font-variant-numeric:tabular-nums; color:var(--markdoc-muted); }
+.md-model-control input { grid-column:1 / -1; min-width:0; }
+.md-model-description { grid-column:1 / -1; margin:0; font-size:.85em; color:var(--markdoc-muted); }
 .md-model-controls input[type=range] { width:100%; accent-color:#2563eb; }
 .md-model-controls input[type=number], .md-model-controls button { color:inherit; background:var(--markdoc-surface); border:1px solid var(--markdoc-border); padding:.4rem .6rem; border-radius:.3rem; }
 .md-model-controls button { justify-self:start; cursor:pointer; }
-.md-model-output { padding:.8rem 0; border-top:1px solid var(--markdoc-border); }
+.md-model-controls input:focus-visible, .md-model-controls button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+.md-model-output { padding:.8rem 0; border-top:1px solid var(--markdoc-border); min-width:0; }
 .md-model-metric { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:space-between; align-items:baseline; }
-.md-model-metric strong { font-size:1.4em; font-variant-numeric:tabular-nums; }
+.md-model-metric strong { font-size:1.4em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 @media print { .md-model-controls button {display:none} }

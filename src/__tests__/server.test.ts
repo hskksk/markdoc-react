@@ -10,9 +10,23 @@ import {
   parseVisualSpec,
   GRAPHICS_LIMITS,
   parseGraphicsSpec,
+  parseModelSpec,
   slugify,
   validateArticleVisualSpecV1,
 } from '../server'
+import { fixtureAlt, modelFixtures } from './fixtures/models'
+
+type RenderedTag = { name?: string; attributes?: Record<string, unknown>; children?: unknown }
+function findTags(node: unknown, name: string): RenderedTag[] {
+  if (!node || typeof node !== 'object') return []
+  if (Array.isArray(node)) return node.flatMap((child) => findTags(child, name))
+  const tag = node as RenderedTag
+  const found = tag.name === name ? [tag] : []
+  return found.concat(findTags(tag.children, name))
+}
+function modelSource(json: string, version = '1') {
+  return ['Before', '', `{% model version="${version}" alt="${fixtureAlt.elasticity}" %}`, '', '```json', json, '```', '', '{% /model %}', '', 'After'].join('\n')
+}
 
 describe('server entry', () => {
   it('exposes the built-in schema and config helpers', () => {
@@ -108,5 +122,25 @@ describe('server entry', () => {
       .find((child) => child.name === 'Visual')
 
     expect(visual?.attributes).toEqual({ alt: 'Summary' })
+  })
+
+  it('transforms model tags into serializable specs without React', () => {
+    const content = Markdoc.transform(Markdoc.parse(modelSource(JSON.stringify(modelFixtures.elasticity))), createMarkdocConfig())
+    const [tag] = findTags(content, 'Model')
+    expect(tag).toBeDefined()
+    expect(tag.attributes?.alt).toBe(fixtureAlt.elasticity)
+    const spec = tag.attributes?.spec as { title: string; computed: Record<string, string> }
+    expect(spec.title).toBe('需要の価格弾力性')
+    expect(spec.computed.revenue).toBe('price * demand')
+    expect(spec).not.toBe(modelFixtures.elasticity)
+    expect(parseModelSpec('1', 'alt', JSON.stringify(modelFixtures.elasticity)).ok).toBe(true)
+  })
+
+  it('falls back locally for unknown model versions and malformed JSON', () => {
+    for (const source of [modelSource(JSON.stringify(modelFixtures.elasticity), '99'), modelSource('{')]) {
+      const [tag] = findTags(Markdoc.transform(Markdoc.parse(source), createMarkdocConfig()), 'Model')
+      expect(tag.attributes?.alt).toBe(fixtureAlt.elasticity)
+      expect(tag.attributes?.spec).toBeUndefined()
+    }
   })
 })
