@@ -4,3 +4,4 @@ export { parseProcessModel, parseProcessDocument, validateProcessDocument, diagn
 export { layoutProcess } from './layout'
 export type { ProcessLayout, ProcessLayoutOptions, ProcessOrientation, ProcessPool, ProcessLane, ProcessShape, ProcessPort, ProcessRoute } from './layout'
 export { getAvailableProcessViews, getProcessElement, projectProcessData, projectProcessEvidence } from './projection'
+export { renderProcessSvg, renderProcessHtml, type ProcessStaticOptions } from './static'

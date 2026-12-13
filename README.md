@@ -419,6 +419,10 @@ const content = Markdoc.transform(
 // pass `content` to a client component and call Markdoc.renderers.react there
 ```
 
+## Business process visualization
+
+Use the `process` tag to show a versioned business process as a swimlane diagram, data operations, and evidence references. Use `ProcessView` in React and import validation, layout, and static HTML or SVG from `@hskksk/markdoc-react/process/server`. The [authoring guide](docs/visualization-authoring.md#business-processes-process) includes the synthetic order process and examples.
+
 ## Declarative visualization authoring
 
 See [the authoring guide](docs/visualization-authoring.md) and the [public demo catalog](demo/src/sample-visualizations.md). Validate documents before publishing with `validateDocumentVisualizations(source)` from `/server`. Invalid payloads degrade to alt text at render time. The engines do not evaluate arbitrary JavaScript or fetch external resources.

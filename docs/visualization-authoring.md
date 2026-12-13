@@ -31,3 +31,13 @@ Score each dimension from 0 (fails) to 2 (meets): semantic fidelity; correct dat
 - Models accept only the arithmetic grammar; no property access, assignment, user-defined functions, or I/O. Undefined results must be displayed as unavailable, not zero.
 - A formula with circular dependencies or unknown references is an author-time failure.
 - Slider defaults must lie on the step grid; do not use a real-world decision model without stated assumptions and appropriate external verification.
+
+## Business processes (`process`)
+
+A business process document describes participants, lanes, activities, and named connections. The same IDs connect the process diagram, data operations, and evidence references.
+
+Use `{% process version="1" alt="…" %}` with a single `json` fence containing the document. See the [synthetic order process](design/business-process/examples/order-process.v1.json) for a complete payload. Reference IDs and revisions are opaque. Keep private records and evidence details in the host application's storage.
+
+Use `validateDocumentVisualizations(markdocSource)` for line-numbered author errors and warnings. For untrusted plain JSON, `validateProcessDocument(value)` returns a validated document and structural warnings. Partial graphs can render with warnings. A shape or reference error renders the tag's alt text with a short fallback message.
+
+For React, pass the validated document to `ProcessView`, or pass an untrusted value as `spec` to `Process`. For standalone reports, use `renderProcessHtml(model, { alt })` or `renderProcessSvg(model, { alt })` from `@hskksk/markdoc-react/process/server`. The HTML output includes a semantic table. Evidence selection callbacks receive the opaque evidence and model references for resolution by the host.

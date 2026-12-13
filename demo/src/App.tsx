@@ -13,6 +13,7 @@ import {
 import layoutRegressions from './sample-layout-regressions.md?raw'
 import visualizations from './sample-visualizations.md?raw'
 import dockerSample from './sample-docker.md?raw'
+import orderProcess from '../../docs/design/business-process/examples/order-process.v1.json'
 
 const chartRenderer = createChartRenderer({
   echarts: createEChartsChartHandler(echarts),
@@ -274,7 +275,16 @@ Markdoc の chart / graph タグも同じ Reader で並べられます。
 {% /visual %}
 `
 
-const source = dockerSample + vizAppendix + graphicsAppendix + '\n\n' + visualizations.replace(/^# /, '## ') + '\n\n' + layoutRegressions.replace(/^# /, '## ')
+const processAppendix = [
+  '## 業務プロセス', '',
+  '{% process version="1" alt="受注の確認から登録まで。データ操作と根拠を切り替えて確認できます。" %}',
+  '```json',
+  JSON.stringify(orderProcess, null, 2),
+  '```',
+  '{% /process %}',
+].join('\n')
+
+const source = dockerSample + vizAppendix + '\n\n' + visualizations.replace(/^# /, '## ') + '\n\n' + layoutRegressions.replace(/^# /, '## ') + '\n\n' + processAppendix
 
 export function App() {
   return (
