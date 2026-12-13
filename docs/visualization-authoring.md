@@ -41,3 +41,7 @@ Use `{% process version="1" alt="…" %}` with a single `json` fence containing 
 Use `validateDocumentVisualizations(markdocSource)` for line-numbered author errors and warnings. For untrusted plain JSON, `validateProcessDocument(value)` returns a validated document and structural warnings. Partial graphs can render with warnings. A shape or reference error renders the tag's alt text with a short fallback message.
 
 For React, pass the validated document to `ProcessView`, or pass an untrusted value as `spec` to `Process`. For standalone reports, use `renderProcessHtml(model, { alt })` or `renderProcessSvg(model, { alt })` from `@hskksk/markdoc-react/process/server`. The HTML output includes a semantic table. Evidence selection callbacks receive the opaque evidence and model references for resolution by the host.
+
+The Analysis tab displays supplied metric sets with their units, basis, scope, and period. Changes compares a supplied baseline revision, and Trace highlights connections explicitly observed in the chosen case.
+
+For what-if values, call `evaluateProcessScenario(document, scenario)` from `@hskksk/markdoc-react/process/server`. Supply a Model DSL formula, optional parameter values, and the formula reference and metric metadata for each observation. The adapter returns a new metric set with `basis: 'scenario'`. Append it to the document's existing `metrics` to display it in Analysis alongside the supplied observations.
