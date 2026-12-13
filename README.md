@@ -61,13 +61,133 @@ export function DocumentView({ source }: { source: string }) {
 | `diagram` | `{% diagram %}` + fenced block, `{% diagram source="..." /%}`, or a plain body | `type="d2"` or a `d2` fence. A fence keeps indentation; a plain body does not |
 | `chart` | `{% chart engine="echarts" %}` + JSON fence or body | `engine` is `echarts` or `vega-lite`. Optional `height` (e.g. `360` or `40vh`) |
 | `graph` | `{% graph engine="cytoscape" %}` + JSON fence or body | `engine` is `cytoscape`. Optional `height` |
+| `visual` | `{% visual engine="article-visual" version="2" alt="…" %}` + JSON fence | Semantic v2 types; see below. `version="1"` keeps the existing payloads |
 
 `{% math %}` renders a `<span>`, including when `display` is true, so it can sit
 inside a paragraph. `$...$` is not parsed.
 
-Block tags (`callout`, `tabs`, `details`, `diagram`, `chart`, `graph`) need to be their own block,
-with the body on the following lines. A single-line tag is inline Markdown, and
-the browser will not keep a block element inside a paragraph.
+Block tags (`callout`, `tabs`, `details`, `diagram`, `chart`, `graph`, `visual`)
+need to be their own block, with the body on the following lines. A single-line
+tag is inline Markdown, and the browser will not keep a block element inside a
+paragraph.
+
+### Semantic visualizations (v2)
+
+Use the `visual` tag when the point is a **semantic structure** — a cycle,
+distribution, bottleneck, stack, matrix, or breakdown — rather than a numeric
+chart. Reach for `chart` for general numbers, `graph` for engine-rendered
+node/edge networks, and `diagram` for freeform drawings or literal source. v2 is
+additive: `version="2"` adds the six types below and still accepts the existing
+v1 payloads. Every figure states provenance, units, and only the relationships
+the surrounding text supports.
+
+All six types share `type`, `title`, and optional `caption`.
+
+| Type | Fields | Notes |
+| --- | --- | --- |
+| `cycle` | `nodes [{id,label,detail?}]`, `edges [{from,to,label?,polarity?}]` | Directed cycles, branches, self-loops, and bidirectional pairs. `polarity` is `+`, `-`, or `unknown`. |
+| `distribution` | `axisLabel`, `unit?`, `basis`, `series [{label, points [{value,density}]}]` | Shared x/y scale. `basis` is `illustrative`, `observed`, or `modeled`. Values strictly increase; `density` is non-negative. |
+| `bottleneck` | `unit`, `stages [{id,label,capacity,required}]` | Shows the smallest `capacity / required` ratio. `required` is positive; describe tied minima as ties. |
+| `layers` | `layers [{label,detail?,items [{label,detail?}]}]` | Listed order is the stack order. Do not imply rank through color. |
+| `heatmap` | `rows [{id,label}]`, `columns [{id,label}]`, `cells [{row,column,value}]`, `scale` | `scale` is `{kind:"numeric",min,max}` or `{kind:"ordinal",values:[…]}`. A missing cell is `null`, not zero. |
+| `decomposition` | `mode`, `unit?`, `total {label,value?}`, `parts [{label,value?,children?}]` | `mode` is `structure` or `quantitative`. Quantitative values are non-negative and parts plus an explicit residual must sum to the total. |
+
+Cycle example with an edge label, polarity, a self-loop, and a bidirectional pair:
+
+````mdoc
+{% visual engine="article-visual" version="2" alt="睡眠不足が集中力を下げ、さらに睡眠不足を招く悪循環。焦りは睡眠不足を強める自己ループを持つ。" %}
+```json
+{
+  "type": "cycle",
+  "title": "睡眠不足は集中力を下げ、さらなる睡眠不足を招く",
+  "nodes": [
+    { "id": "sleep", "label": "睡眠不足" },
+    { "id": "focus", "label": "集中力低下" },
+    { "id": "anxiety", "label": "焦り" }
+  ],
+  "edges": [
+    { "from": "sleep", "to": "focus", "label": "注意力が落ちる", "polarity": "+" },
+    { "from": "focus", "to": "sleep", "label": "作業が長引く", "polarity": "+" },
+    { "from": "anxiety", "to": "sleep", "label": "寝つきが悪くなる", "polarity": "+" },
+    { "from": "anxiety", "to": "anxiety", "label": "自己強化", "polarity": "+" }
+  ]
+}
+```
+{% /visual %}
+````
+
+A self-loop (`from` equals `to`) is a valid edge and is drawn as a curve back to
+the same node. Label it, and label reciprocal pairs, so they are not mistaken for
+duplicate edges.
+
+Distribution example with two series, a common axis, and illustrative data:
+
+````mdoc
+{% visual engine="article-visual" version="2" alt="平日と休日の起床時刻の分布。平日は7時前後に集中し、休日は遅く広がる。例示データ、単位は時。" %}
+```json
+{
+  "type": "distribution",
+  "title": "平日と休日の起床時刻",
+  "axisLabel": "起床時刻",
+  "unit": "時",
+  "basis": "illustrative",
+  "caption": "説明用の例示データで、観測値ではない。",
+  "series": [
+    {
+      "label": "平日",
+      "points": [
+        { "value": 5.5, "density": 0.1 },
+        { "value": 6.5, "density": 0.8 },
+        { "value": 7.5, "density": 0.4 },
+        { "value": 8.5, "density": 0.1 }
+      ]
+    },
+    {
+      "label": "休日",
+      "points": [
+        { "value": 5.5, "density": 0.05 },
+        { "value": 6.5, "density": 0.3 },
+        { "value": 7.5, "density": 0.7 },
+        { "value": 8.5, "density": 0.5 }
+      ]
+    }
+  ]
+}
+```
+{% /visual %}
+````
+
+Both series share one axis and density scale. `basis: "illustrative"` and the
+caption say the data is illustrative; use `observed` or `modeled` only when that
+is true, and state the source in the text or caption.
+
+Validation and limits:
+
+- One block is at most 64 KiB of JSON, with nesting up to 8 levels.
+- v2 caps are 40 nodes / 80 edges for `cycle`. Type-specific limits are smaller:
+  distribution 1–6 series with 2–300 points each, bottleneck 1–20 stages, layers
+  1–12, heatmap 1–40 rows / 1–20 columns / 800 cells, decomposition 1–12 parts
+  with depth 4.
+- `alt` is required and must be 1–240 characters.
+- Unknown fields, unknown values, non-finite numbers, and forbidden keys are
+  rejected; the schema is a strict allowlist.
+- An unknown engine/version or an invalid spec renders the `alt` text with a
+  short fallback note instead of guessing.
+- For SSR, parse on the server with `parseVisualSpec` from
+  `@hskksk/markdoc-react/server` (the same server-safe entry as
+  `createMarkdocConfig`). It has no `"use client"` boundary.
+
+Accessibility and authoring checklist:
+
+- `alt` summarizes the figure's message; it is not a dump of the JSON or a repeat
+  of the title.
+- Show the unit, axis label, legend, scale, and provenance (`basis`, `caption`).
+- Long Japanese labels must wrap; keep node/layer labels short and move detail
+  into `detail` or `caption`.
+- Do not encode meaning only with color. Use labels, polarity, order, and shape
+  as well.
+- A missing heatmap cell is `null`; never write `0` for missing data.
+- Do not imply facts the text does not support.
 
 ### Fences and tags
 
