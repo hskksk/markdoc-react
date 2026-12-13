@@ -6,7 +6,10 @@ import {
   childText,
   createFenceSchema,
   createMarkdocConfig,
+  parseArticleVisualSpecV1,
+  parseVisualSpec,
   slugify,
+  validateArticleVisualSpecV1,
 } from '../server'
 
 describe('server entry', () => {
@@ -36,5 +39,68 @@ describe('server entry', () => {
 
     expect(html).not.toContain('<Callout')
     expect(html).toContain('{% callout %}')
+  })
+
+  it('exposes the Article Visual parser and schema helper', () => {
+    const errors: string[] = []
+    const spec = { type: 'cards', title: 't', items: [{ label: 'A' }, { label: 'B' }] }
+
+    expect(validateArticleVisualSpecV1(spec, errors)).toBe(true)
+    expect(errors).toEqual([])
+    expect(parseArticleVisualSpecV1(spec).ok).toBe(true)
+    expect(parseVisualSpec('article-visual', '1', 'alt', JSON.stringify(spec)).ok).toBe(true)
+    expect(parseVisualSpec('article-visual', '2', 'alt', JSON.stringify(spec)).ok).toBe(false)
+  })
+
+  it('transforms a visual tag into serializable props without React', () => {
+    const config = createMarkdocConfig()
+    const source = [
+      '{% visual engine="article-visual" version="1" alt="Summary" %}',
+      '```json',
+      JSON.stringify({
+        type: 'flow',
+        title: 'Flow',
+        nodes: [
+          { id: 'a', label: 'A' },
+          { id: 'b', label: 'B' },
+          { id: 'c', label: 'C' },
+        ],
+        edges: [
+          { from: 'a', to: 'b' },
+          { from: 'b', to: 'c' },
+        ],
+      }),
+      '```',
+      '{% /visual %}',
+    ].join('\n')
+
+    const content = Markdoc.transform(Markdoc.parse(source), config)
+    const visual = (content as { children: { name?: string; attributes: Record<string, unknown> }[] }).children
+      .find((child) => child.name === 'Visual')
+
+    expect(visual).toBeDefined()
+    expect(visual?.attributes.visual).toMatchObject({
+      engine: 'article-visual',
+      engineVersion: '1',
+      alt: 'Summary',
+    })
+    expect(JSON.parse(JSON.stringify(visual?.attributes))).toEqual(visual?.attributes)
+  })
+
+  it('falls back to alt on invalid inline visual content', () => {
+    const config = createMarkdocConfig()
+    const source = [
+      '{% visual engine="article-visual" version="1" alt="Summary" %}',
+      '```json',
+      '{"type":"cards","title":"t","items":[{"label":"only one"}]}',
+      '```',
+      '{% /visual %}',
+    ].join('\n')
+
+    const content = Markdoc.transform(Markdoc.parse(source), config)
+    const visual = (content as { children: { name?: string; attributes: Record<string, unknown> }[] }).children
+      .find((child) => child.name === 'Visual')
+
+    expect(visual?.attributes).toEqual({ alt: 'Summary' })
   })
 })

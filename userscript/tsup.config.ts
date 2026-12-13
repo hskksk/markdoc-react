@@ -35,6 +35,9 @@ export default defineConfig({
     const from = resolve('userscript', builtName)
     const to = resolve('userscript', installName)
     const code = (await readFile(from, 'utf8')).replace(banner, '')
+    if (!code.includes('.article-visual') || /@import\s*["'][^"']*article-visual-board\.css/.test(code)) {
+      throw new Error('userscript must inline the Article Visual styles with no relative @import')
+    }
     await writeFile(to, `${banner}${code}`)
     if (from !== to) await unlink(from)
   },
