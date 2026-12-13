@@ -8,6 +8,8 @@ import {
   createMarkdocConfig,
   parseArticleVisualSpecV1,
   parseVisualSpec,
+  GRAPHICS_LIMITS,
+  parseGraphicsSpec,
   slugify,
   validateArticleVisualSpecV1,
 } from '../server'
@@ -15,7 +17,10 @@ import {
 describe('server entry', () => {
   it('exposes the built-in schema and config helpers', () => {
     expect(builtinTags.callout).toBeDefined()
+    expect(builtinTags.graphics).toBeDefined()
     expect(builtinNodes.heading).toBeDefined()
+    expect(GRAPHICS_LIMITS.nodes).toBe(200)
+    expect(parseGraphicsSpec('1', 'scene', JSON.stringify({ viewBox: [0, 0, 10, 10], elements: [{ type: 'rect', width: 1, height: 1 }] })).ok).toBe(true)
     expect(typeof createFenceSchema).toBe('function')
     expect(slugify('Hello World')).toBe('hello-world')
     expect(childText({ props: { children: ['server', ' ', 'safe'] } })).toBe('server safe')
