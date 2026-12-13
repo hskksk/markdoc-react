@@ -421,11 +421,11 @@ const content = Markdoc.transform(
 
 ## Business process visualization
 
-Use the `process` tag to show a versioned business process as a swimlane diagram, data operations, and evidence references. Use `ProcessView` in React and import validation, layout, and static HTML or SVG from `@hskksk/markdoc-react/process/server`. The [authoring guide](docs/visualization-authoring.md#business-processes-process) includes the synthetic order process and examples.
+Use the `process` tag to show a versioned business process as a swimlane diagram, data operations, and evidence references. Use `ProcessView` in React and import validation, layout, and static HTML or SVG from `@hskksk/markdoc-react/process/server`. What to write is the [`markdoc-visualization`](https://github.com/hskksk/agent-skills/tree/main/skills/markdoc-visualization) skill. A synthetic order process is in [docs/design/business-process/examples/order-process.v1.json](docs/design/business-process/examples/order-process.v1.json).
 
 ## Declarative visualization authoring
 
-See [the authoring guide](docs/visualization-authoring.md) and the [public demo catalog](demo/src/sample-visualizations.md). Validate documents before publishing with `validateDocumentVisualizations(source)` from `/server`. Invalid payloads degrade to alt text at render time. The engines do not evaluate arbitrary JavaScript or fetch external resources.
+What to write is the [`markdoc-visualization`](https://github.com/hskksk/agent-skills/tree/main/skills/markdoc-visualization) skill. This package's parsers decide whether a document is accepted. See [docs/visualization-authoring.md](docs/visualization-authoring.md) and the [public demo catalog](demo/src/sample-visualizations.md). Validate documents before publishing with `validateDocumentVisualizations(source)` from `/server`. Invalid payloads degrade to alt text at render time. The engines do not evaluate arbitrary JavaScript or fetch external resources.
 
 ## Streaming LLM output
 
