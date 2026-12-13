@@ -7,6 +7,8 @@ import { parseVisualSpec } from '../section-visual/parse-visual'
 import { declarativeTag } from './declarativeTag'
 import { parseGraphicsSpec } from '../graphics/schema'
 
+import { parseModelSpec } from '../model/schema'
+
 const { Tag } = Markdoc
 
 export const callout: Schema = {
@@ -157,6 +159,8 @@ export const visual: Schema = {
 
 export const graphics = declarativeTag('Graphics', parseGraphicsSpec)
 
+export const model = declarativeTag('Model', parseModelSpec)
+
 export const builtinTags: Record<string, Schema> = {
   callout,
   tabs,
@@ -170,4 +174,5 @@ export const builtinTags: Record<string, Schema> = {
   graph,
   visual,
   graphics,
+  model,
 }

@@ -81,3 +81,6 @@ export { Visual } from './components/Visual'
 
 export { Graphics } from './components/Graphics'
 export { GRAPHICS_LIMITS, type GraphicsSpec } from './graphics/schema'
+
+export { Model } from './components/Model'
+export type { ModelSpec } from './model/schema'
