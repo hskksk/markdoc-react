@@ -1,3 +1,5 @@
 export type * from './types'
 export { PROCESS_LIMITS, processDocumentSchemaV1 } from './schema'
 export { parseProcessModel, parseProcessDocument, validateProcessDocument, diagnoseProcess } from './validate'
+export { layoutProcess } from './layout'
+export type { ProcessLayout, ProcessLayoutOptions, ProcessOrientation, ProcessPool, ProcessLane, ProcessShape, ProcessPort, ProcessRoute } from './layout'

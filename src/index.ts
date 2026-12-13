@@ -87,3 +87,4 @@ export { Model } from './components/Model'
 export type { ModelSpec } from './model/schema'
 
 export type * from './process/types'
+export { ProcessDiagram, type ProcessDiagramProps } from './process/views/ProcessDiagram'
