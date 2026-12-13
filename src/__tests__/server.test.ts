@@ -49,7 +49,8 @@ describe('server entry', () => {
     expect(errors).toEqual([])
     expect(parseArticleVisualSpecV1(spec).ok).toBe(true)
     expect(parseVisualSpec('article-visual', '1', 'alt', JSON.stringify(spec)).ok).toBe(true)
-    expect(parseVisualSpec('article-visual', '2', 'alt', JSON.stringify(spec)).ok).toBe(false)
+    expect(parseVisualSpec('article-visual', '2', 'alt', JSON.stringify(spec)).ok).toBe(true)
+    expect(parseVisualSpec('article-visual', '99', 'alt', JSON.stringify(spec)).ok).toBe(false)
   })
 
   it('transforms a visual tag into serializable props without React', () => {

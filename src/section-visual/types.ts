@@ -1,5 +1,4 @@
 import type { ComponentType } from 'react'
-import type { ArticleVisualSpecType } from './parse-v1'
 
 export type SectionVisualEnvelope = {
   engine: string
@@ -19,9 +18,4 @@ export type VisualEngineDefinition<T> = {
   }>
 }
 
-export type ArticleVisualSpecV1 = {
-  type: ArticleVisualSpecType
-  title: string
-  caption?: string
-  [key: string]: unknown
-}
+export type { ArticleVisualSpecV1 } from './parse-v1'

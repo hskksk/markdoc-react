@@ -110,6 +110,166 @@ Markdoc の chart / graph タグも同じ Reader で並べられます。
 }
 \`\`\`
 {% /visual %}
+
+## 参考: 意味構造の可視化 (v2)
+
+\`visual\` タグは意味の構造を描きます。数値の一般グラフは既存の \`chart\`、ノードネットワークは \`graph\`、自由な図は \`diagram\` を使います。
+
+### 睡眠と集中力の悪循環
+
+{% visual engine="article-visual" version="2" alt="睡眠不足が集中力を下げ、さらに睡眠不足を招く悪循環。焦りは睡眠不足を強める自己ループを持ち、集中力低下から睡眠不足へ戻る双方向の関係。" %}
+\`\`\`json
+{
+  "type": "cycle",
+  "title": "睡眠不足は集中力を下げ、さらなる睡眠不足を招く",
+  "nodes": [
+    { "id": "sleep", "label": "睡眠不足" },
+    { "id": "focus", "label": "集中力低下" },
+    { "id": "anxiety", "label": "焦り" }
+  ],
+  "edges": [
+    { "from": "sleep", "to": "focus", "label": "注意力が落ちる", "polarity": "+" },
+    { "from": "focus", "to": "sleep", "label": "作業が長引く", "polarity": "+" },
+    { "from": "anxiety", "to": "sleep", "label": "寝つきが悪くなる", "polarity": "+" },
+    { "from": "anxiety", "to": "anxiety", "label": "自己強化", "polarity": "+" }
+  ]
+}
+\`\`\`
+{% /visual %}
+
+### 平日と休日の起床時刻
+
+{% visual engine="article-visual" version="2" alt="平日と休日の起床時刻の分布。平日は7時前後に集中し、休日は遅く広がる。説明用の例示データで、単位は時。" %}
+\`\`\`json
+{
+  "type": "distribution",
+  "title": "平日と休日の起床時刻",
+  "axisLabel": "起床時刻",
+  "unit": "時",
+  "basis": "illustrative",
+  "caption": "説明用の例示データで、観測値ではない。",
+  "series": [
+    {
+      "label": "平日",
+      "points": [
+        { "value": 5.5, "density": 0.1 },
+        { "value": 6.5, "density": 0.8 },
+        { "value": 7.5, "density": 0.4 },
+        { "value": 8.5, "density": 0.1 }
+      ]
+    },
+    {
+      "label": "休日",
+      "points": [
+        { "value": 5.5, "density": 0.05 },
+        { "value": 6.5, "density": 0.3 },
+        { "value": 7.5, "density": 0.7 },
+        { "value": 8.5, "density": 0.5 }
+      ]
+    }
+  ]
+}
+\`\`\`
+{% /visual %}
+
+### 申請処理のボトルネック
+
+{% visual engine="article-visual" version="2" alt="申請処理の工程別処理能力。受付と一次審査がともに毎時60件で同率の最小、最終承認は毎時100件。単位は件/時。" %}
+\`\`\`json
+{
+  "type": "bottleneck",
+  "title": "申請処理の工程別処理能力",
+  "unit": "件/時",
+  "stages": [
+    { "id": "receive", "label": "受付", "capacity": 120, "required": 2 },
+    { "id": "review", "label": "一次審査", "capacity": 90, "required": 1.5 },
+    { "id": "approve", "label": "最終承認", "capacity": 100, "required": 1 }
+  ]
+}
+\`\`\`
+{% /visual %}
+
+### データ公開の層
+
+{% visual engine="article-visual" version="2" alt="データ公開の3層。取り込み層、変換層、公開層の順に積み上がる。色ではなく記載順が関係を表す。" %}
+\`\`\`json
+{
+  "type": "layers",
+  "title": "データ公開の層",
+  "layers": [
+    {
+      "label": "取り込み層",
+      "detail": "外部データを検証して受け取る",
+      "items": [{ "label": "受信" }, { "label": "スキーマ検証" }]
+    },
+    {
+      "label": "変換層",
+      "detail": "正規化と集計を行う",
+      "items": [{ "label": "クレンジング" }, { "label": "集計" }]
+    },
+    {
+      "label": "公開層",
+      "detail": "利用者向けに配信する",
+      "items": [{ "label": "API" }, { "label": "ダッシュボード" }]
+    }
+  ]
+}
+\`\`\`
+{% /visual %}
+
+### 時間帯別の混雑度
+
+{% visual engine="article-visual" version="2" alt="地域と時間帯別の混雑度。数値は0から100。東京の昼は欠損で、ゼロではない。" %}
+\`\`\`json
+{
+  "type": "heatmap",
+  "title": "時間帯別の混雑度",
+  "caption": "値は混雑度で、0から100の数値。欠損はゼロではない。",
+  "rows": [
+    { "id": "hokkaido", "label": "北海道" },
+    { "id": "tokyo", "label": "東京" },
+    { "id": "osaka", "label": "大阪" }
+  ],
+  "columns": [
+    { "id": "morning", "label": "朝" },
+    { "id": "noon", "label": "昼" },
+    { "id": "night", "label": "夜" }
+  ],
+  "cells": [
+    { "row": "hokkaido", "column": "morning", "value": 20 },
+    { "row": "hokkaido", "column": "noon", "value": 35 },
+    { "row": "hokkaido", "column": "night", "value": 15 },
+    { "row": "tokyo", "column": "morning", "value": 85 },
+    { "row": "tokyo", "column": "noon", "value": null },
+    { "row": "tokyo", "column": "night", "value": 70 },
+    { "row": "osaka", "column": "morning", "value": 60 },
+    { "row": "osaka", "column": "noon", "value": 55 },
+    { "row": "osaka", "column": "night", "value": 45 }
+  ],
+  "scale": { "kind": "numeric", "min": 0, "max": 100 }
+}
+\`\`\`
+{% /visual %}
+
+### 年間運用費の内訳
+
+{% visual engine="article-visual" version="2" alt="年間運用費1000万円の内訳。人件費520万円、外注費210万円、設備費150万円、残差120万円の合計。" %}
+\`\`\`json
+{
+  "type": "decomposition",
+  "title": "年間運用費の内訳",
+  "mode": "quantitative",
+  "unit": "万円",
+  "total": { "label": "年間運用費", "value": 1000 },
+  "parts": [
+    { "label": "人件費", "value": 520 },
+    { "label": "外注費", "value": 210 },
+    { "label": "設備費", "value": 150 },
+    { "label": "残差（その他）", "value": 120 }
+  ]
+}
+\`\`\`
+{% /visual %}
 `
 
 const source = dockerSample + vizAppendix

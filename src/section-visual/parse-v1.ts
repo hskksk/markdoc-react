@@ -17,6 +17,13 @@ export const SPEC_TYPES = [
 
 export type ArticleVisualSpecType = (typeof SPEC_TYPES)[number];
 
+export type ArticleVisualSpecV1 = {
+  type: ArticleVisualSpecType;
+  title: string;
+  caption?: string;
+  [key: string]: unknown;
+};
+
 export const ICON_IDS = new Set([
   "person",
   "document",
