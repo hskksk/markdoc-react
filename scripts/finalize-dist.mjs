@@ -71,3 +71,9 @@ const bundledCss = await readFile(resolve(dist, 'markdoc.css'), 'utf8')
 if (!bundledCss.includes('.article-visual') || /@import\s+['"][^'"]*article-visual-board\.css['"]/.test(bundledCss)) {
   throw new Error('dist/markdoc.css must inline the Article Visual styles')
 }
+
+await copyFile(resolve(root, 'src/process/process-v1.schema.json'), resolve(dist, 'process-v1.schema.json'))
+await assertServerSafe(resolve(dist, 'process-server.js'), { entry: true })
+const processTypes = await readFile(resolve(dist, 'process-server.d.ts'), 'utf8')
+if (/['"]react(?:-dom)?(?:\/[^'"]*)?['"]/.test(processTypes)) throw new Error('process server types must not import React')
+if (import.meta.resolve('@hskksk/markdoc-react/process/server') !== pathToFileURL(resolve(dist, 'process-server.js')).href) throw new Error('process server entry resolution failed')

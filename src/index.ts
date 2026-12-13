@@ -85,3 +85,5 @@ export { GRAPHICS_LIMITS, type GraphicsSpec } from './graphics/schema'
 
 export { Model } from './components/Model'
 export type { ModelSpec } from './model/schema'
+
+export type * from './process/types'
