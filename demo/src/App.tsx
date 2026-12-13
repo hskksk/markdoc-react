@@ -10,6 +10,7 @@ import {
   createVegaLiteChartHandler,
   mockTreemapAi,
 } from '@hskksk/markdoc-react'
+import layoutRegressions from './sample-layout-regressions.md?raw'
 import visualizations from './sample-visualizations.md?raw'
 import dockerSample from './sample-docker.md?raw'
 
@@ -273,51 +274,7 @@ Markdoc の chart / graph タグも同じ Reader で並べられます。
 {% /visual %}
 `
 
-const graphicsAppendix = `
-
-## 参考: graphics 合成図
-
-{% graphics version="1" alt="入力が検証を経て出力される流れ" %}
-\`\`\`json
-{
-  "title": "検証を通過した入力だけを出力する",
-  "viewBox": [0, 0, 420, 180],
-  "elements": [
-    { "type": "rect", "id": "input", "x": 20, "y": 30, "width": 120, "height": 60, "tone": "primary" },
-    { "type": "text", "x": 80, "y": 66, "align": "center", "text": "入力", "weight": "bold" },
-    { "type": "circle", "id": "check", "cx": 240, "cy": 60, "r": 36, "tone": "accent" },
-    { "type": "text", "x": 240, "y": 65, "align": "center", "text": "検証", "weight": "bold" },
-    { "type": "rect", "id": "out", "x": 320, "y": 30, "width": 80, "height": 60, "tone": "success" },
-    { "type": "text", "x": 360, "y": 66, "text": "出力", "align": "center" },
-    { "type": "arrow", "from": "input", "to": "check", "label": "候補" },
-    { "type": "arrow", "from": "check", "to": "out", "label": "通過" },
-    { "type": "arrow", "from": "check", "to": "check", "label": "差し戻し", "tone": "warning", "route": "curve" }
-  ]
-}
-\`\`\`
-{% /graphics %}
-
-{% graphics version="1" alt="工程の配置と長い注記" %}
-\`\`\`json
-{
-  "viewBox": [0, 0, 420, 220],
-  "elements": [
-    { "type": "grid", "x": 20, "y": 20, "columns": 2, "gap": 16, "children": [
-      { "type": "rect", "width": 140, "height": 40, "tone": "neutral" },
-      { "type": "rect", "width": 140, "height": 40, "tone": "primary" },
-      { "type": "rect", "width": 140, "height": 40, "tone": "accent" },
-      { "type": "rect", "width": 140, "height": 40, "tone": "warning" }
-    ] },
-    { "type": "text", "x": 20, "y": 120, "text": "長い日本語の注記は最大幅で折り返され、狭い画面では横スクロールできます。", "maxWidth": 220, "size": "sm" },
-    { "type": "path", "commands": [["M", 20, 170], ["C", 80, 120, 160, 220, 240, 170]], "tone": "success" },
-    { "type": "axis", "x": 20, "y": 200, "length": 200, "orientation": "horizontal", "domain": [0, 100], "ticks": [0, 25, 50, 75, 100], "unit": "点" }
-  ]
-}
-\`\`\`
-{% /graphics %}
-`
-
-const source = dockerSample + vizAppendix + graphicsAppendix + '\n\n' + visualizations.replace(/^# /, '## ')
+const source = dockerSample + vizAppendix + graphicsAppendix + '\n\n' + visualizations.replace(/^# /, '## ') + '\n\n' + layoutRegressions.replace(/^# /, '## ')
 
 export function App() {
   return (
