@@ -142,9 +142,9 @@ does not tokenize it:
 ~~~
 
 Validation is shared with the server entry. `parseVisualSpec(engine, version,
-alt, source)` returns `{ ok: true, spec }` or `{ ok: false, issues }`, and
-`validateArticleVisualSpecV1` exposes the schema-only check. The same helpers
-are available from `@hskksk/markdoc-react/server` and the legacy
+alt, source)` returns `{ ok: true, spec }` or `{ ok: false, issues }` and is
+exported from `@hskksk/markdoc-react/server`. `parseArticleVisualSpecV1` and
+`validateArticleVisualSpecV1` are also available from the legacy
 `@hskksk/markdoc-react/section-visual` subpath. Limits include a 64 KiB UTF-8
 budget, nesting depth 8, forbidden `__proto__` / `constructor` keys, finite
 numbers, per-type item counts, and at most two emphasis items.
@@ -155,9 +155,10 @@ never guessed or partially drawn. `Markdoc.validate` reports the same issues,
 so a strict CI check can fail on invalid content without breaking normal
 reading.
 
-`styles.css` includes the visual styles. The `theme="dark"` prop switches the
-figure palette, and hosts can override the `--markdoc-*` tokens (for example
-`--markdoc-accent`, `--markdoc-fg`, `--markdoc-panel`, `--markdoc-av-blue`).
+`styles.css` includes the visual styles. `MarkdocView`'s `theme="dark"` prop
+switches the figure palette, and hosts can override the `--markdoc-*` tokens
+(for example `--markdoc-accent`, `--markdoc-fg`, `--markdoc-panel`,
+`--markdoc-av-blue`).
 
 ### Injecting highlighting, diagrams, and math
 
