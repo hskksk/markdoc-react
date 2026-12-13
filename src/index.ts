@@ -78,3 +78,6 @@ export { articleVisualEngine } from './section-visual/engine'
 export { ArticleVisualView } from './section-visual/ArticleVisualView'
 export type { ArticleVisualSpecV1, SectionVisualEnvelope, VisualEngineDefinition } from './section-visual/types'
 export { Visual } from './components/Visual'
+
+export { Graphics } from './components/Graphics'
+export type { GraphicsSpec } from './graphics/schema'

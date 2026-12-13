@@ -4,6 +4,9 @@ import { firstContentFence, resolveBlockSource } from './blockSource'
 
 import { parseVisualSpec } from '../section-visual/parse-visual'
 
+import { declarativeTag } from './declarativeTag'
+import { parseGraphicsSpec } from '../graphics/schema'
+
 const { Tag } = Markdoc
 
 export const callout: Schema = {
@@ -152,6 +155,8 @@ export const visual: Schema = {
   },
 }
 
+export const graphics = declarativeTag('Graphics', parseGraphicsSpec)
+
 export const builtinTags: Record<string, Schema> = {
   callout,
   tabs,
@@ -164,4 +169,5 @@ export const builtinTags: Record<string, Schema> = {
   chart,
   graph,
   visual,
+  graphics,
 }

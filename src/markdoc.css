@@ -766,3 +766,5 @@
   .md-visual-heat-legend { font-size: .74rem; }
   .md-visual-heat-ramp { width: 5rem; }
 }
+
+.md-graphics svg { display:block; width:100%; height:auto; overflow:visible; }
