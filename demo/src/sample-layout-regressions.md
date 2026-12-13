@@ -1,8 +1,8 @@
-# Article Visual layout regression gallery
+# Article Visual のレイアウト検証
 
-同じ内容を本文幅と狭い表示幅で確認するためのサンプル。
+上の表示幅を切り替えて、長いラベルの折り返し、分岐線、項目の間隔を確認できます。
 
-## 分岐・合流と階層を飛び越える接続
+## 合流線とスキップ接続の重なり
 
 {% visual engine="article-visual" version="1" alt="分岐・合流と階層を飛び越える接続" %}
 ```json
@@ -70,7 +70,7 @@
 ```
 {% /visual %}
 
-## 4階層の構造と不均等な枝
+## 深さの異なる枝の間隔
 
 {% visual engine="article-visual" version="1" alt="4階層の構造と不均等な枝" %}
 ```json
@@ -113,7 +113,7 @@
 ```
 {% /visual %}
 
-## 双方向メッセージと自己処理
+## 往復メッセージと自己処理の配置
 
 {% visual engine="article-visual" version="1" alt="双方向メッセージと自己処理" %}
 ```json
@@ -160,7 +160,7 @@
 ```
 {% /visual %}
 
-## 長い比較軸のレイアウト
+## 比較表の見出しの折り返し
 
 {% visual engine="article-visual" version="1" alt="長い比較軸のレイアウト" %}
 ```json
@@ -204,7 +204,7 @@
 ```
 {% /visual %}
 
-## 長い工程の時系列
+## 時系列の横スクロール
 
 {% visual engine="article-visual" version="1" alt="長い工程の時系列" %}
 ```json
@@ -242,7 +242,7 @@
 ```
 {% /visual %}
 
-## 多段階の手順
+## 手順カードの折り返し
 
 {% visual engine="article-visual" version="1" alt="多段階の手順" %}
 ```json
@@ -271,7 +271,7 @@
 ```
 {% /visual %}
 
-## 長い軸ラベルと不均等な四象限
+## 四象限の軸ラベルと項目数の偏り
 
 {% visual engine="article-visual" version="1" alt="長い軸ラベルと不均等な四象限" %}
 ```json
@@ -309,7 +309,7 @@
 ```
 {% /visual %}
 
-## 五項目の均等配置
+## 5枚のカードの間隔
 
 {% visual engine="article-visual" version="1" alt="五項目の均等配置" %}
 ```json
