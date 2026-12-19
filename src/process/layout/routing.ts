@@ -76,6 +76,58 @@ function spacedPort(from: number, to: number, index: number, count: number, occu
   return cross
 }
 
+function sidePort(shape: ProcessShape, towardHigherCross: boolean, axes: Axes): Point {
+  const box = axes.frame(shape.bounds)
+  const token = shape.token === 'circle' || shape.token === 'diamond' ? shape.token : 'rectangle'
+  const halfLength = box.length / 2
+  const halfSpan = box.span / 2
+  const edge = shapeAdvance(token, halfSpan, halfLength, 0)
+  const cross = box.cross + halfSpan + (towardHigherCross ? edge : -edge)
+  return axes.point(box.advance + halfLength, cross)
+}
+
+function segmentCrosses(from: Point, to: Point, obstacle: { x: number; y: number; width: number; height: number }): boolean {
+  const { x, y, width, height } = obstacle
+  return from.x === to.x
+    ? x < from.x && from.x < x + width && Math.max(from.y, to.y) > y && Math.min(from.y, to.y) < y + height
+    : y < from.y && from.y < y + height && Math.max(from.x, to.x) > x && Math.min(from.x, to.x) < x + width
+}
+
+function sameRankPoints(source: ProcessShape, target: ProcessShape, axes: Axes): Point[] {
+  const sourceBox = axes.frame(source.bounds)
+  const targetBox = axes.frame(target.bounds)
+  const forward = targetBox.cross + targetBox.span / 2 >= sourceBox.cross + sourceBox.span / 2
+  const start = sidePort(source, forward, axes)
+  const end = sidePort(target, !forward, axes)
+  const startAxis = axes.frame({ x: start.x, y: start.y, width: 0, height: 0 })
+  const endAxis = axes.frame({ x: end.x, y: end.y, width: 0, height: 0 })
+  const mid = (startAxis.cross + endAxis.cross) / 2
+  return compact([
+    start,
+    axes.point(startAxis.advance, mid),
+    axes.point(endAxis.advance, mid),
+    end,
+  ])
+}
+
+/** A same-row handoff crosses empty lanes directly. A blocked row keeps the gutter. */
+function corridorClear(source: ProcessShape, target: ProcessShape, shapes: ProcessShape[], axes: Axes): boolean {
+  const points = sameRankPoints(source, target, axes)
+  return points.slice(1).every((point, index) => {
+    const previous = points[index]
+    return shapes.every(obstacle => obstacle === source || obstacle === target
+      || obstacle.token === 'circle' || obstacle.token === 'diamond'
+      || !segmentCrosses(previous, point, obstacle.bounds))
+  })
+}
+
+function sideRoute(edge: Edge, source: ProcessShape, target: ProcessShape, axes: Axes): ProcessRoute {
+  const points = sameRankPoints(source, target, axes)
+  source.ports.push({ edgeId: edge.id, role: 'start', point: points[0] })
+  target.ports.push({ edgeId: edge.id, role: 'end', point: points.at(-1)! })
+  return { edgeId: edge.id, kind: edge.kind, markerKind: 'message', classification: 'message', points, edge, labelLines: [] }
+}
+
 export function routeEdges(
   plans: RoutePlan[], shapes: ProcessShape[], gapStarts: number[], gutters: Map<Id, number>, axes: Axes,
 ): ProcessRoute[] {
@@ -89,11 +141,15 @@ export function routeEdges(
     counts.set(id, count)
     return count[Number(trailing)]++
   }
+  const sideways = new Set(plans.filter(plan => plan.edge.kind === 'message'
+    && plan.targetGap + 1 === plan.sourceGap
+    && corridorClear(byId.get(plan.edge.from)!, byId.get(plan.edge.to)!, shapes, axes)).map(plan => plan.edge.id))
   for (const { edge } of plans) {
+    if (sideways.has(edge.id)) continue
     side(edge.from, true, sideCounts)
     side(edge.to, isBoundary(byId.get(edge.to)!.node), sideCounts)
   }
-  function port(edge: Edge, shape: ProcessShape, role: 'start' | 'end', gap: number) {
+  function port(edge: Edge, shape: ProcessShape, role: 'start' | 'end', gap: number, share?: number) {
     const trailing = role === 'start' || isBoundary(shape.node)
     const index = side(shape.node.id, trailing, indices)
     const count = sideCounts.get(shape.node.id)![Number(trailing)]
@@ -102,11 +158,16 @@ export function routeEdges(
     const half = box.span / 2
     const allowed = token === 'rectangle' ? Math.max(2, half - 12) : half * .63
     const center = box.cross + half
-    const centerGap = Math.min(3, allowed / 2)
     const attached = trailing && owners.has(shape.node.id)
-    const from = attached ? box.cross + 14 : center + (trailing ? -allowed : centerGap)
-    const to = attached ? box.cross + 45 : center + (trailing ? -centerGap : allowed)
-    const cross = spacedPort(from, to, index, count, usedCross[gap])
+    // One arrow meets the middle. Several share the whole side. Leaving on the
+    // left and arriving on the right made a single arrow look off-center.
+    const from = attached ? box.cross + 14 : center - allowed
+    const to = attached ? box.cross + 45 : center + allowed
+    // The two ends of one arrow share a gap. Do not nudge the arrival off the departure.
+    const taken = usedCross[gap]
+    const own = share === undefined ? -1 : taken.indexOf(share)
+    const occupied = own < 0 ? taken : taken.filter((_, index) => index !== own)
+    const cross = spacedPort(from, to, index, count, occupied)
     usedCross[gap].push(cross)
     const advance = box.advance + box.length / 2 + (trailing ? 1 : -1) * shapeAdvance(
       token, box.length / 2, half, cross - (box.cross + half),
@@ -119,8 +180,9 @@ export function routeEdges(
     const { edge, sourceGap, targetGap } = plan
     const source = byId.get(edge.from)!
     const target = byId.get(edge.to)!
+    if (sideways.has(edge.id)) return sideRoute(edge, source, target, axes)
     const start = port(edge, source, 'start', sourceGap)
-    const end = port(edge, target, 'end', targetGap)
+    const end = port(edge, target, 'end', targetGap, sourceGap === targetGap ? start.cross : undefined)
     const firstTrack = gapStarts[sourceGap] + plan.sourceOffset
     const lastTrack = gapStarts[targetGap] + plan.targetOffset
     const gutter = plan.gutter === undefined ? [] : [
