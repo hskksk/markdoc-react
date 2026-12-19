@@ -149,7 +149,7 @@ export function routeEdges(
     side(edge.from, true, sideCounts)
     side(edge.to, isBoundary(byId.get(edge.to)!.node), sideCounts)
   }
-  function port(edge: Edge, shape: ProcessShape, role: 'start' | 'end', gap: number) {
+  function port(edge: Edge, shape: ProcessShape, role: 'start' | 'end', gap: number, share?: number) {
     const trailing = role === 'start' || isBoundary(shape.node)
     const index = side(shape.node.id, trailing, indices)
     const count = sideCounts.get(shape.node.id)![Number(trailing)]
@@ -163,7 +163,11 @@ export function routeEdges(
     // left and arriving on the right made a single arrow look off-center.
     const from = attached ? box.cross + 14 : center - allowed
     const to = attached ? box.cross + 45 : center + allowed
-    const cross = spacedPort(from, to, index, count, usedCross[gap])
+    // The two ends of one arrow share a gap. Do not nudge the arrival off the departure.
+    const taken = usedCross[gap]
+    const own = share === undefined ? -1 : taken.indexOf(share)
+    const occupied = own < 0 ? taken : taken.filter((_, index) => index !== own)
+    const cross = spacedPort(from, to, index, count, occupied)
     usedCross[gap].push(cross)
     const advance = box.advance + box.length / 2 + (trailing ? 1 : -1) * shapeAdvance(
       token, box.length / 2, half, cross - (box.cross + half),
@@ -178,7 +182,7 @@ export function routeEdges(
     const target = byId.get(edge.to)!
     if (sideways.has(edge.id)) return sideRoute(edge, source, target, axes)
     const start = port(edge, source, 'start', sourceGap)
-    const end = port(edge, target, 'end', targetGap)
+    const end = port(edge, target, 'end', targetGap, sourceGap === targetGap ? start.cross : undefined)
     const firstTrack = gapStarts[sourceGap] + plan.sourceOffset
     const lastTrack = gapStarts[targetGap] + plan.targetOffset
     const gutter = plan.gutter === undefined ? [] : [

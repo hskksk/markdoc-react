@@ -184,6 +184,8 @@ describe('process swimlane layout', () => {
     expect(layout.fallback, JSON.stringify(layout.diagnostics)).toBe(false)
     const handoff = layout.routes.find(route => route.edgeId === 'handoff')!
     expect(new Set(handoff.points.map(point => point.y)).size).toBe(1)
+    const next = layout.routes.find(route => route.edgeId === 'next')!
+    expect(new Set(next.points.map(point => point.x)).size).toBe(1)
     const register = layout.shapes.find(shape => shape.node.id === 'register')!
     const assign = layout.shapes.find(shape => shape.node.id === 'assign')!
     expect(Math.abs(register.bounds.y - assign.bounds.y)).toBeLessThan(2)
