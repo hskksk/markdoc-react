@@ -44,7 +44,10 @@ export function describeProcessEdge(edge: Edge, exception: boolean) {
   return 'Sequence flow'
 }
 
-export function processNodeSubtitle(node: Node) {
+export function processNodeSubtitle(node: Node, recordedLabel?: string) {
+  if (recordedLabel) return [recordedLabel]
+  const confidence = node.annotation?.confidence
+  if (confidence === 'medium' || confidence === 'low') return [node.annotation?.note || 'Inferred']
   const { kind, detail } = describeProcessNode(node)
   if (node.kind === 'task' || node.kind === 'subprocess') {
     const executionLabel = node.execution === 'unknown' ? 'Unknown execution' : execution[node.execution]

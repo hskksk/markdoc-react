@@ -114,7 +114,9 @@ export function placeGraph(
     return { participant, lanes, labelLines, laneSpan, span: Math.max(minSpan, laneSpan + gutterWidth) }
   })
   const headerLength = (rows: { labelLines: string[] }[]) => Math.max(34, ...rows.map(row => row.labelLines.length * HEADER_LINE + 16))
-  const poolHeaderLength = topDown ? headerLength(poolDrafts) : POOL_HEADER_WIDTH
+  // One lane per role already names the column, so a second pool header would repeat it.
+  const singleLaneColumns = poolDrafts.every(pool => pool.lanes.length === 1)
+  const poolHeaderLength = singleLaneColumns ? 0 : topDown ? headerLength(poolDrafts) : POOL_HEADER_WIDTH
   const laneHeaderLength = topDown ? headerLength(laneDrafts) : LANE_HEADER_WIDTH
   const laneStart = PAD + poolHeaderLength
   const contentStart = laneStart + laneHeaderLength
@@ -133,9 +135,11 @@ export function placeGraph(
   const gutterStarts = new Map<Id, number>()
   for (const pool of poolDrafts) {
     const { participant, span } = pool
-    pools.push({ participantId: participant.id, label: participant.label, labelLines: pool.labelLines,
-      bounds: axes.bounds(frame(PAD, cross, advance - PAD, span)),
-      headerBounds: axes.bounds(frame(PAD, cross, poolHeaderLength, span)) })
+    if (!singleLaneColumns) {
+      pools.push({ participantId: participant.id, label: participant.label, labelLines: pool.labelLines,
+        bounds: axes.bounds(frame(PAD, cross, advance - PAD, span)),
+        headerBounds: axes.bounds(frame(PAD, cross, poolHeaderLength, span)) })
+    }
     let laneCross = cross
     for (const { lane, ranksInLane, labelLines, span } of pool.lanes) {
       lanes.push({ laneId: lane.id, participantId: participant.id, label: lane.label, labelLines,

@@ -153,13 +153,27 @@ function heading(lines: readonly string[], bounds: Bounds, palette: Palette, wei
   return textLines(lines, x, y, 16, `fill="${palette.ink}" font-size="13" font-weight="${weight}" text-anchor="middle"`)
 }
 
-function renderShape(shape: Shape, palette: Palette): string {
+function recordedLabel(model: ProcessModelV1, nodeId: string): string | undefined {
+  const labels = model.touchpoints.flatMap((touchpoint) => {
+    if (touchpoint.nodeId !== nodeId || !touchpoint.dataId || touchpoint.operation === 'none' || touchpoint.operation === 'unknown') return []
+    const data = model.dataObjects.find((entry) => entry.id === touchpoint.dataId)
+    return data ? [touchpoint.label || data.label] : []
+  })
+  return labels.length ? labels.join(' · ') : undefined
+}
+
+function renderShape(shape: Shape, palette: Palette, model: ProcessModelV1): string {
   const node = shape.node
   const style = processNodeShape(shape)
   const presentation = describeProcessNode(node)
+  const recorded = recordedLabel(model, node.id)
+  const confidence = node.annotation?.confidence
+  const inferred = !recorded && (confidence === 'medium' || confidence === 'low')
   const strokeWidth = node.kind === 'event' && node.phase === 'end' ? 3 : 1.5
-  const dashed = node.kind === 'unknown' || node.kind === 'event' && node.phase === 'boundary' && node.interrupting === false
-  const fill = `fill="${palette.fill}" stroke="${palette.border}" stroke-width="${strokeWidth}"${dashed ? ' stroke-dasharray="4 3"' : ''}`
+  const dashed = inferred || node.kind === 'unknown' || node.kind === 'event' && node.phase === 'boundary' && node.interrupting === false
+  const stroke = recorded ? '#2c6b4a' : palette.border
+  const fillColor = recorded ? '#e7f6ef' : palette.fill
+  const fill = `fill="${fillColor}" stroke="${stroke}" stroke-width="${strokeWidth}"${dashed ? ' stroke-dasharray="5 4"' : ''}`
   let artwork: string
   switch (style.kind) {
     case 'circle':
@@ -186,7 +200,7 @@ function renderShape(shape: Shape, palette: Palette): string {
   y += shape.labelLines.length * 18
   const description = textLines(shape.detailLines, x, y, 15, `fill="${palette.muted}" font-size="12" text-anchor="middle"`)
   y += shape.detailLines.length * 15
-  const subtitle = textLines(processNodeSubtitle(node), x, y, 16, `fill="${palette.muted}" font-size="11" text-anchor="middle"`)
+  const subtitle = textLines(processNodeSubtitle(node, recorded), x, y, 16, `fill="${recorded ? '#2c6b4a' : palette.muted}" font-size="11" text-anchor="middle"`)
   return `<g data-node-id="${escape(node.id)}"><title>${escape(`${node.label} · ${presentation.kind}`)}</title>${artwork}${label}${description}${subtitle}</g>`
 }
 
@@ -217,11 +231,11 @@ function renderRouteLabel(route: Route, palette: Palette): string {
   return `<g aria-hidden="true">${rect(bounds, `rx="4" fill="${palette.fill}" stroke="${palette.border}" stroke-width="0.8"`)}${heading(lines, bounds, palette, 500)}</g>`
 }
 
-function layoutElements(layout: ProcessLayout, palette: Palette): { markup: string; extent: Bounds } {
+function layoutElements(layout: ProcessLayout, palette: Palette, model: ProcessModelV1): { markup: string; extent: Bounds } {
   const pools = layout.pools.map((pool) => `<g data-participant-id="${escape(pool.participantId)}">${rect(pool.bounds, `rx="6" fill="${palette.pool}" stroke="${palette.border}"`)}${rect(pool.headerBounds, `fill="${palette.pool}"`)}${heading(pool.labelLines, pool.headerBounds, palette)}</g>`).join('')
   const lanes = layout.lanes.map((lane) => `<g data-lane-id="${escape(lane.laneId)}">${rect(lane.bounds, `fill="${palette.lane}" stroke="${palette.border}"`)}${rect(lane.headerBounds, `fill="${palette.pool}"`)}${heading(lane.labelLines, lane.headerBounds, palette)}</g>`).join('')
   const routes = layout.routes.map((route) => renderRoute(route, palette)).join('')
-  const shapes = layout.shapes.map((shape) => renderShape(shape, palette)).join('')
+  const shapes = layout.shapes.map((shape) => renderShape(shape, palette, model)).join('')
   const labels = layout.routes.map((route) => renderRouteLabel(route, palette)).join('')
   let legend = ''
   let height = layout.extent.height
@@ -250,9 +264,9 @@ function fallbackElements(alt: string, palette: Palette): { markup: string; exte
   }
 }
 
-function renderSvg(layout: ProcessLayout, summary: SemanticSummary, options: ProcessStaticOptions, standalone: boolean): string {
+function renderSvg(model: ProcessModelV1, layout: ProcessLayout, summary: SemanticSummary, options: ProcessStaticOptions, standalone: boolean): string {
   const palette = options.theme === 'dark' ? palettes.dark : palettes.light
-  const { markup, extent } = layout.fallback ? fallbackElements(options.alt, palette) : layoutElements(layout, palette)
+  const { markup, extent } = layout.fallback ? fallbackElements(options.alt, palette) : layoutElements(layout, palette, model)
   const description = standalone ? [
     summary.title, ...summary.context, ...layout.diagnostics.map((issue) => issue.message),
     ...summary.tables.flatMap(({ title, columns, rows }) => [title, ...rows.map((row) => row.map((cell, index) => `${columns[index]}: ${cell}`).join(' · '))]),
@@ -272,7 +286,7 @@ function renderTable({ title, columns, rows }: Table): string {
 /** Serialize an already validated model as a standalone, accessible SVG. */
 export function renderProcessSvg(model: ProcessModelV1, options: ProcessStaticOptions): string {
   const layout = layoutProcess(model, options)
-  return renderSvg(layout, summarize(model, layout.graphId), options, true)
+  return renderSvg(model, layout, summarize(model, layout.graphId), options, true)
 }
 
 /** Serialize an already validated model as an HTML figure with a semantic alternative. */
@@ -281,7 +295,7 @@ export function renderProcessHtml(model: ProcessModelV1, options: ProcessStaticO
   const summary = summarize(model, layout.graphId)
   const metadata = summary.context.map((line) => `<li>${escape(line)}</li>`).join('')
   const diagnostics = layout.diagnostics.length ? `<ul>${layout.diagnostics.map((issue) => `<li>${escape(issue.message)}</li>`).join('')}</ul>` : ''
-  const graphic = layout.fallback ? '<p>Diagram layout unavailable. The tables show the selected graph.</p>' : `<div class="md-process-table-scroll" style="overflow:auto" aria-hidden="true">${renderSvg(layout, summary, options, false)}</div>`
+  const graphic = layout.fallback ? '<p>Diagram layout unavailable. The tables show the selected graph.</p>' : `<div class="md-process-table-scroll" style="overflow:auto" aria-hidden="true">${renderSvg(model, layout, summary, options, false)}</div>`
   return `<figure class="md-process-static" data-process-graph="${escape(layout.graphId)}" data-process-revision="${escape(model.identity.revision)}">` +
     `<figcaption><strong>${escape(summary.title)}</strong><p>${escape(options.alt)}</p></figcaption>${graphic}${diagnostics}<ul>${metadata}</ul>${summary.tables.map(renderTable).join('')}</figure>`
 }
