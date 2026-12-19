@@ -228,13 +228,42 @@
 
 ## Article Visual v2 の意味図
 
+### 一本の循環
+
+各ノードの入りと出が一本のとき、箱は輪の上に並ぶ。4つなら四隅で、最初のノードが左上、そこから時計回りになる。題と注釈は中央に出る。
+
+{% visual engine="article-visual" version="2" alt="仮説上の好循環。充実したカタログが購入を促し、請求明細が次の曲追加の根拠になる。" %}
+```json
+{
+  "type": "cycle",
+  "title": "好循環（仮説）",
+  "caption": "観測した因果ではない",
+  "nodes": [
+    { "id": "catalog", "label": "充実したカタログ", "detail": "Track" },
+    { "id": "purchase", "label": "購入", "detail": "購入の申込" },
+    { "id": "invoice", "label": "請求", "detail": "Invoice" },
+    { "id": "lines", "label": "請求明細", "detail": "InvoiceLine" }
+  ],
+  "edges": [
+    { "from": "catalog", "to": "purchase", "label": "購入が増える", "polarity": "+" },
+    { "from": "purchase", "to": "invoice", "label": "請求が残る", "polarity": "+" },
+    { "from": "invoice", "to": "lines", "label": "明細が増える", "polarity": "+" },
+    { "from": "lines", "to": "catalog", "label": "曲追加の根拠", "polarity": "+" }
+  ]
+}
+```
+{% /visual %}
+
 ### 双方向の因果と自己ループ
+
+二つの箱が両方向でつながり、三つ目の箱が片方にだけ触れるときは、向かい合う弧で描く。三つ目の箱はその接点の下に置き、自己ループはその脇に出す。短い注釈は弧のあいだに出ます。それ以外の枝は層で並べます。
 
 {% visual engine="article-visual" version="2" alt="睡眠不足が集中力を下げ、さらに睡眠不足を招く悪循環。焦りは睡眠不足を強める自己ループを持ち、集中力低下から睡眠不足へ戻る双方向の関係。" %}
 ```json
 {
   "type": "cycle",
   "title": "睡眠不足は集中力を下げ、さらなる睡眠不足を招く",
+  "caption": "悪循環",
   "nodes": [
     { "id": "sleep", "label": "睡眠不足" },
     { "id": "focus", "label": "集中力低下" },
