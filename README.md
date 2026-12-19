@@ -126,8 +126,9 @@ Four nodes sit on the corners, the first node at the top left, and the title
 and caption sit in the middle. A two-node loop with one outside node is drawn
 as a lens: the pair sits left and right, the first edge of the pair runs along
 the upper arc, and the outside node sits under the node it touches. A self-loop
-on that outside node stays beside it. The caption, when it fits, sits between
-the arcs. Any other branch, including a self-loop on one of the pair, keeps
+on that outside node stays beside it. A caption that fits on one short line
+sits between the arcs. A longer caption stays with the figure heading. Any
+other branch, including a self-loop on one of the pair, keeps
 the layered layout. Label self-loops and reciprocal pairs so they are not
 mistaken for duplicate edges.
 

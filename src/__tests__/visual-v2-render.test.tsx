@@ -286,6 +286,87 @@ describe('cycle layout', () => {
     expect(html).toContain('md-visual-edge--lens')
     expect(html).toContain('md-visual-node--tone-2')
   })
+
+  it('keeps a long lens caption out of the arc and layered labels next to their edges', () => {
+    const crowded = layoutCycle({
+      type: 'cycle',
+      title: '採用が遅れ、案件が滞る',
+      caption: '人が足りないほど紹介依頼が増え、面接の列が長くなる',
+      nodes: [
+        { id: 'hire', label: '採用の遅れ' },
+        { id: 'load', label: '既存メンバーの負荷' },
+        { id: 'queue', label: '候補者の待ち行列' },
+      ],
+      edges: [
+        { from: 'hire', to: 'load', label: '残業が増える', polarity: '+' },
+        { from: 'load', to: 'hire', label: '選考に手が回らない', polarity: '+' },
+        { from: 'queue', to: 'hire', label: '一人あたりの面接時間が減る', polarity: '+' },
+        { from: 'queue', to: 'queue', label: '辞退が次の辞退を招く', polarity: '+' },
+      ],
+    })
+    expect(crowded.layout).toBe('lens')
+    expect(crowded.center).toBeUndefined()
+
+    const looped = layoutCycle({
+      type: 'cycle',
+      title: '自信が欠けると確認が増える',
+      nodes: [
+        { id: 'doubt', label: '自信の不足' },
+        { id: 'check', label: '確認の反復' },
+      ],
+      edges: [
+        { from: 'doubt', to: 'check', label: '何度も見返す', polarity: '+' },
+        { from: 'check', to: 'doubt', label: '終わりが見えない', polarity: '+' },
+        { from: 'doubt', to: 'doubt', label: '自己強化', polarity: '+' },
+      ],
+    })
+    const doubt = looped.nodes.find((node) => node.id === 'doubt')!
+    const self = looped.edges.find((edge) => edge.kind === 'self')!
+    expect(self.labelY + self.labelHeight).toBeLessThanOrEqual(doubt.y)
+    expect(self.labelY).toBeGreaterThanOrEqual(-0.5)
+    for (const edge of looped.edges) {
+      expect(edge.labelY).toBeGreaterThanOrEqual(-0.5)
+      expect(edge.labelY + edge.labelHeight).toBeLessThanOrEqual(looped.height + 0.5)
+    }
+
+    const branched = layoutCycle({
+      type: 'cycle',
+      title: '一本道ではない循環',
+      nodes: [
+        { id: 'a', label: '発見' },
+        { id: 'b', label: '対応' },
+        { id: 'c', label: '再発' },
+        { id: 'd', label: '記録' },
+      ],
+      edges: [
+        { from: 'a', to: 'b', label: '直す', polarity: '+' },
+        { from: 'b', to: 'c', label: '残る', polarity: '+' },
+        { from: 'c', to: 'a', label: 'また見つかる', polarity: '+' },
+        { from: 'b', to: 'd', label: '残す', polarity: '+' },
+        { from: 'd', to: 'b', label: '参照する', polarity: '+' },
+      ],
+    })
+    const lowest = Math.max(...branched.nodes.map((node) => node.y + node.height))
+    const labels = branched.edges.map((edge) => ({
+      x: edge.labelX,
+      y: edge.labelY,
+      width: edge.labelWidth,
+      height: edge.labelHeight,
+    }))
+    for (const edge of branched.edges) {
+      const from = branched.nodes.find((node) => node.id === edge.from)!
+      const to = branched.nodes.find((node) => node.id === edge.to)!
+      const near = Math.min(
+        Math.abs(edge.labelY + edge.labelHeight / 2 - from.cy),
+        Math.abs(edge.labelY + edge.labelHeight / 2 - to.cy),
+      )
+      expect(near).toBeLessThan(90)
+      expect(edge.labelY).toBeLessThan(lowest + 40)
+    }
+    for (let i = 0; i < labels.length; i += 1) {
+      for (let j = i + 1; j < labels.length; j += 1) expect(overlap(labels[i], labels[j])).toBe(false)
+    }
+  })
 })
 
 describe('semantic v2 SSR', () => {

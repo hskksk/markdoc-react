@@ -248,16 +248,6 @@ function labelBox(center: Point, width: number, height: number): Rect {
   return { x: center.x - width / 2, y: center.y - height / 2, width, height }
 }
 
-function labelShifts(desired: Point, width: number): Point[] {
-  const points: Point[] = []
-  for (const dy of [0, -18, 18, -36, 36, -54, 54, -72, 72]) {
-    for (const dx of [0, -(width / 2 + 8), width / 2 + 8]) {
-      points.push({ x: desired.x + dx, y: desired.y + dy })
-    }
-  }
-  return points
-}
-
 function placeLabel(
   desired: Point,
   width: number,
@@ -265,22 +255,39 @@ function placeLabel(
   occupied: Rect[],
   canvas: { width: number; height: number },
 ): Point {
-  const boxes = labelShifts(desired, width).map((center) => labelBox(center, width, height))
   const clear = (rect: Rect) => !occupied.some((item) => overlaps(rect, item))
-  const inside = (rect: Rect) =>
-    rect.x >= LABEL_PAD &&
-    rect.y >= LABEL_PAD &&
-    rect.x + rect.width <= canvas.width - LABEL_PAD &&
-    rect.y + rect.height <= canvas.height - LABEL_PAD
-  const fitted = boxes.find((rect) => inside(rect) && clear(rect))
-  if (fitted) return { x: fitted.x, y: fitted.y }
-  const grown = boxes.find((rect) => rect.x >= LABEL_PAD && rect.y >= LABEL_PAD && clear(rect))
-  const rect = grown ?? {
-    x: Math.max(LABEL_PAD, desired.x - width / 2),
-    y: canvas.height + 8,
+  const radii = [0, 16, 32, 48, 68, 90]
+  for (const radius of radii) {
+    const deltas =
+      radius === 0
+        ? [[0, 0]]
+        : [
+            [0, -radius],
+            [0, radius],
+            [-radius, 0],
+            [radius, 0],
+            [-radius, -radius / 2],
+            [radius, -radius / 2],
+            [-radius, radius / 2],
+            [radius, radius / 2],
+          ]
+    for (const [dx, dy] of deltas) {
+      const rect = labelBox({ x: desired.x + dx, y: desired.y + dy }, width, height)
+      if (rect.x < LABEL_PAD || rect.y < LABEL_PAD) continue
+      if (!clear(rect)) continue
+      canvas.width = Math.max(canvas.width, Math.ceil(rect.x + rect.width + LABEL_PAD))
+      canvas.height = Math.max(canvas.height, Math.ceil(rect.y + rect.height + LABEL_PAD))
+      return { x: rect.x, y: rect.y }
+    }
+  }
+  const rect = labelBox(
+    {
+      x: Math.max(LABEL_PAD + width / 2, desired.x),
+      y: Math.max(LABEL_PAD + height / 2, desired.y),
+    },
     width,
     height,
-  }
+  )
   canvas.width = Math.max(canvas.width, Math.ceil(rect.x + rect.width + LABEL_PAD))
   canvas.height = Math.max(canvas.height, Math.ceil(rect.y + rect.height + LABEL_PAD))
   return { x: rect.x, y: rect.y }
@@ -668,15 +675,11 @@ function lensPattern(spec: CycleSpec): LensPattern | null {
 function lensCenter(spec: CycleSpec, maxWidth: number) {
   const caption = spec.caption?.trim() ?? ''
   const source = caption || spec.title
-  const lines = wrap(source, maxWidth, 2)
+  const limit = Math.min(maxWidth, 144)
   const full = source.replace(/\s+/g, ' ').trim()
-  const truncated = Boolean(lines.at(-1)?.endsWith('…')) || lines.join('').length < full.length
-  if (!caption && truncated) return { titleLines: [] as string[], width: 0, height: 0 }
-  return {
-    titleLines: lines,
-    width: Math.max(0, ...lines.map((line) => measure(line))),
-    height: lines.length * 18,
-  }
+  const lines = wrap(full, limit, 1)
+  if (lines.length !== 1 || lines[0] !== full) return { titleLines: [] as string[], width: 0, height: 0 }
+  return { titleLines: lines, width: measure(lines[0]), height: 18 }
 }
 
 function widenLensBox(box: CycleBox) {
@@ -862,11 +865,48 @@ function layoutLens(spec: CycleSpec, pattern: LensPattern): CycleLayout {
   }
 }
 
+function layerMargins(spec: CycleSpec, componentOf: Map<string, number>, levels: number[]) {
+  let rise = 0
+  let drop = 0
+  const parallels = new Map<string, number>()
+  const selfCount = new Map<string, number>()
+  for (const edge of spec.edges) {
+    if (edge.from === edge.to) {
+      const index = selfCount.get(edge.from) ?? 0
+      selfCount.set(edge.from, index + 1)
+      rise = Math.max(rise, 56 + index * 13 + LABEL_HEIGHT)
+      continue
+    }
+    const fromLevel = levels[componentOf.get(edge.from)!]
+    const toLevel = levels[componentOf.get(edge.to)!]
+    if (fromLevel === undefined || fromLevel !== toLevel) continue
+    const reverse = spec.edges.some((other) => other !== edge && other.from === edge.to && other.to === edge.from)
+    const parallelKey = `${edge.from}\u0000${edge.to}`
+    const parallelIndex = parallels.get(parallelKey) ?? 0
+    parallels.set(parallelKey, parallelIndex + 1)
+    const pairOffset = reverse ? 18 + parallelIndex * 13 : parallelIndex * 11
+    const need = Math.ceil((36 + pairOffset + parallelIndex * 10) * 0.75) + LABEL_HEIGHT + 8
+    if (edge.from < edge.to) rise = Math.max(rise, need)
+    else drop = Math.max(drop, need)
+  }
+  return { rise, drop }
+}
+
 function layoutLayered(spec: CycleSpec): CycleLayout {
   const { groups, componentOf } = stronglyConnectedComponents(spec.nodes, spec.edges)
   const { levels, backEdges } = componentLevels(spec.nodes, spec.edges, groups, componentOf)
   const lanes = Math.min(backEdges, 8)
-  const topPad = V_MARGIN + lanes * 16 + 16
+  const margins = layerMargins(spec, componentOf, levels)
+  const topPad = V_MARGIN + Math.max(lanes * 16 + 16, margins.rise)
+  const bottomPad = Math.max(V_MARGIN, margins.drop)
+  const widestEdge = Math.max(
+    0,
+    ...spec.edges.map((edge) => {
+      const parts = [edge.label, edge.polarity === 'unknown' ? '?' : edge.polarity].filter(Boolean) as string[]
+      return parts.length ? Math.ceil(measure(parts.join(' '))) + 12 : 0
+    }),
+  )
+  const sidePad = groups.some((group) => group.length > 2) ? Math.max(H_MARGIN, widestEdge + 18) : H_MARGIN
 
   const boxes = new Map<string, CycleBox>()
   const componentBoxes: CycleBox[][] = groups.map(() => [])
@@ -880,14 +920,15 @@ function layoutLayered(spec: CycleSpec): CycleLayout {
   const componentSizes = componentBoxes.map((list) => {
     const { columns, rows } = grid(list.length)
     const cellWidth = Math.max(...list.map((box) => box.width)) + CELL_GAP
-    const cellHeight = Math.max(...list.map((box) => box.height)) + CELL_GAP
+    const rowGap = rows > 1 ? 64 : CELL_GAP
+    const cellHeight = Math.max(...list.map((box) => box.height)) + rowGap
     return {
       columns,
       rows,
       cellWidth,
       cellHeight,
       width: columns * cellWidth - CELL_GAP,
-      height: rows * cellHeight - CELL_GAP,
+      height: rows * cellHeight - rowGap,
     }
   })
 
@@ -903,11 +944,11 @@ function layoutLayered(spec: CycleSpec): CycleLayout {
   )
   const tallest = Math.max(0, ...layerHeights)
   const canvas = {
-    width: Math.max(220, H_MARGIN * 2 + layerWidths.reduce((sum, value) => sum + value, 0) + Math.max(0, layerWidths.length - 1) * LAYER_GAP),
-    height: Math.max(160, topPad + tallest + V_MARGIN),
+    width: Math.max(220, sidePad * 2 + layerWidths.reduce((sum, value) => sum + value, 0) + Math.max(0, layerWidths.length - 1) * LAYER_GAP),
+    height: Math.max(160, topPad + tallest + bottomPad),
   }
 
-  let cursorX = H_MARGIN
+  let cursorX = sidePad
   layerComponents.forEach((list, layer) => {
     let cursorY = topPad + (tallest - layerHeights[layer]) / 2
     for (const component of list) {
@@ -987,7 +1028,41 @@ function layoutLayered(spec: CycleSpec): CycleLayout {
     const backward = to.layer < from.layer
 
     if (sameLayer) {
-      const above = direction > 0
+      const dx = to.cx - from.cx
+      const dy = to.cy - from.cy
+      const stacked = Math.abs(dx) < 36 && Math.abs(dy) > from.height * 0.6
+      if (stacked) {
+        const downward = dy > 0
+        const peers = [...boxes.values()].filter((box) => box.component === from.component)
+        const midX = (Math.min(...peers.map((box) => box.cx)) + Math.max(...peers.map((box) => box.cx))) / 2
+        const outward = from.cx <= midX + 1 ? -1 : 1
+        const lineShift = outward * (14 + parallelIndex * 8)
+        const p0 = { x: from.cx + lineShift, y: downward ? from.y + from.height : from.y }
+        const p3 = { x: to.cx + lineShift, y: downward ? to.y : to.y + to.height }
+        const path = `M ${round(p0.x)} ${round(p0.y)} L ${round(p3.x)} ${round(p3.y)}`
+        const along = direction > 0 ? 0.68 : 0.32
+        const outerEdge = outward < 0 ? Math.min(from.x, to.x) : Math.max(from.x + from.width, to.x + to.width)
+        const middle = {
+          x: outerEdge + outward * ((labelWidth || 1) / 2 + 10),
+          y: p0.y + (p3.y - p0.y) * along,
+        }
+        const point = placeLabel(middle, labelWidth || 1, labelHeight, occupied, canvas)
+        if (text) occupied.push({ x: point.x, y: point.y, width: labelWidth, height: labelHeight })
+        return {
+          from: edge.from,
+          to: edge.to,
+          text,
+          polarity,
+          path,
+          kind: 'side',
+          marker,
+          labelX: point.x,
+          labelY: point.y,
+          labelWidth,
+          labelHeight,
+        }
+      }
+      const above = Math.abs(dy) > 28 ? dy < 0 : direction > 0
       const p0 = { x: from.cx, y: above ? from.y : from.y + from.height }
       const p3 = { x: to.cx, y: above ? to.y : to.y + to.height }
       const bend = (above ? -1 : 1) * (36 + pairOffset + parallelIndex * 10)
