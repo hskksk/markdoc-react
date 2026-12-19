@@ -158,10 +158,11 @@ export function routeEdges(
     const half = box.span / 2
     const allowed = token === 'rectangle' ? Math.max(2, half - 12) : half * .63
     const center = box.cross + half
-    const centerGap = Math.min(3, allowed / 2)
     const attached = trailing && owners.has(shape.node.id)
-    const from = attached ? box.cross + 14 : center + (trailing ? -allowed : centerGap)
-    const to = attached ? box.cross + 45 : center + (trailing ? -centerGap : allowed)
+    // One arrow meets the middle. Several share the whole side. Leaving on the
+    // left and arriving on the right made a single arrow look off-center.
+    const from = attached ? box.cross + 14 : center - allowed
+    const to = attached ? box.cross + 45 : center + allowed
     const cross = spacedPort(from, to, index, count, usedCross[gap])
     usedCross[gap].push(cross)
     const advance = box.advance + box.length / 2 + (trailing ? 1 : -1) * shapeAdvance(

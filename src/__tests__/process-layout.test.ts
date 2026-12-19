@@ -145,6 +145,10 @@ describe('process swimlane layout', () => {
     const register = layout.shapes.find(shape => shape.node.id === 'register')!
     const invoice = layout.shapes.find(shape => shape.node.id === 'invoice')!
     expect(invoice.bounds.y).toBeGreaterThan(register.bounds.y)
+    const arrival = invoice.ports.find(port => port.role === 'end')!
+    const departure = register.ports.find(port => port.role === 'start')!
+    expect(arrival.point.x).toBeCloseTo(invoice.bounds.x + invoice.bounds.width / 2)
+    expect(departure.point.x).toBeCloseTo(register.bounds.x + register.bounds.width / 2)
   })
 
   it('draws a same-row handoff straight across an empty lane', () => {
