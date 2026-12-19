@@ -234,6 +234,22 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 }
 
+const LABEL_PAD = 4
+
+function labelBox(center: Point, width: number, height: number): Rect {
+  return { x: center.x - width / 2, y: center.y - height / 2, width, height }
+}
+
+function labelShifts(desired: Point, width: number): Point[] {
+  const points: Point[] = []
+  for (const dy of [0, -18, 18, -36, 36, -54, 54, -72, 72]) {
+    for (const dx of [0, -(width / 2 + 8), width / 2 + 8]) {
+      points.push({ x: desired.x + dx, y: desired.y + dy })
+    }
+  }
+  return points
+}
+
 function placeLabel(
   desired: Point,
   width: number,
@@ -241,31 +257,25 @@ function placeLabel(
   occupied: Rect[],
   canvas: { width: number; height: number },
 ): Point {
-  const candidates: Point[] = [
-    desired,
-    { x: desired.x, y: desired.y - 18 },
-    { x: desired.x, y: desired.y + 18 },
-    { x: desired.x, y: desired.y - 34 },
-    { x: desired.x, y: desired.y + 34 },
-    { x: desired.x - (width / 2 + 6), y: desired.y },
-    { x: desired.x + (width / 2 + 6), y: desired.y },
-    { x: desired.x, y: desired.y - 50 },
-    { x: desired.x, y: desired.y + 50 },
-  ]
-  for (const candidate of candidates) {
-    const rect = {
-      x: Math.min(Math.max(4, candidate.x - width / 2), Math.max(4, canvas.width - width - 4)),
-      y: Math.min(Math.max(4, candidate.y - height / 2), Math.max(4, canvas.height - height - 4)),
-      width,
-      height,
-    }
-    if (!occupied.some((item) => overlaps(rect, item))) return { x: rect.x, y: rect.y }
+  const boxes = labelShifts(desired, width).map((center) => labelBox(center, width, height))
+  const clear = (rect: Rect) => !occupied.some((item) => overlaps(rect, item))
+  const inside = (rect: Rect) =>
+    rect.x >= LABEL_PAD &&
+    rect.y >= LABEL_PAD &&
+    rect.x + rect.width <= canvas.width - LABEL_PAD &&
+    rect.y + rect.height <= canvas.height - LABEL_PAD
+  const fitted = boxes.find((rect) => inside(rect) && clear(rect))
+  if (fitted) return { x: fitted.x, y: fitted.y }
+  const grown = boxes.find((rect) => rect.x >= LABEL_PAD && rect.y >= LABEL_PAD && clear(rect))
+  const rect = grown ?? {
+    x: Math.max(LABEL_PAD, desired.x - width / 2),
+    y: canvas.height + 8,
+    width,
+    height,
   }
-  const fallback = {
-    x: Math.min(Math.max(4, desired.x - width / 2), Math.max(4, canvas.width - width - 4)),
-    y: Math.min(Math.max(4, desired.y - height / 2), Math.max(4, canvas.height - height - 4)),
-  }
-  return fallback
+  canvas.width = Math.max(canvas.width, Math.ceil(rect.x + rect.width + LABEL_PAD))
+  canvas.height = Math.max(canvas.height, Math.ceil(rect.y + rect.height + LABEL_PAD))
+  return { x: rect.x, y: rect.y }
 }
 
 export function layoutCycle(spec: CycleSpec): CycleLayout {
@@ -308,8 +318,10 @@ export function layoutCycle(spec: CycleSpec): CycleLayout {
     list.reduce((sum, i) => sum + componentSizes[i].height, 0) + Math.max(0, list.length - 1) * COMPONENT_GAP,
   )
   const tallest = Math.max(0, ...layerHeights)
-  const width = Math.max(220, H_MARGIN * 2 + layerWidths.reduce((sum, value) => sum + value, 0) + Math.max(0, layerWidths.length - 1) * LAYER_GAP)
-  const height = Math.max(160, topPad + tallest + V_MARGIN)
+  const canvas = {
+    width: Math.max(220, H_MARGIN * 2 + layerWidths.reduce((sum, value) => sum + value, 0) + Math.max(0, layerWidths.length - 1) * LAYER_GAP),
+    height: Math.max(160, topPad + tallest + V_MARGIN),
+  }
 
   let cursorX = H_MARGIN
   layerComponents.forEach((list, layer) => {
@@ -362,7 +374,7 @@ export function layoutCycle(spec: CycleSpec): CycleLayout {
         labelWidth || 1,
         labelHeight,
         occupied,
-        { width, height },
+        canvas,
       )
       if (text) occupied.push({ x: point.x, y: point.y, width: labelWidth, height: labelHeight })
       return {
@@ -399,7 +411,7 @@ export function layoutCycle(spec: CycleSpec): CycleLayout {
       const p2 = { x: p3.x, y: p3.y + bend }
       const path = `M ${p0.x} ${p0.y} C ${p1.x} ${p1.y}, ${p2.x} ${p2.y}, ${p3.x} ${p3.y}`
       const middle = cubicPoint(p0, p1, p2, p3, 0.5)
-      const point = placeLabel(middle, labelWidth || 1, labelHeight, occupied, { width, height })
+      const point = placeLabel(middle, labelWidth || 1, labelHeight, occupied, canvas)
       if (text) occupied.push({ x: point.x, y: point.y, width: labelWidth, height: labelHeight })
       return {
         from: edge.from,
@@ -425,7 +437,7 @@ export function layoutCycle(spec: CycleSpec): CycleLayout {
       const p2 = { x: to.cx, y: laneY }
       const path = `M ${p0.x} ${p0.y} C ${p1.x} ${p1.y}, ${p2.x} ${p2.y}, ${p3.x} ${p3.y}`
       const middle = cubicPoint(p0, p1, p2, p3, 0.5)
-      const point = placeLabel(middle, labelWidth || 1, labelHeight, occupied, { width, height })
+      const point = placeLabel(middle, labelWidth || 1, labelHeight, occupied, canvas)
       if (text) occupied.push({ x: point.x, y: point.y, width: labelWidth, height: labelHeight })
       return {
         from: edge.from,
@@ -450,7 +462,7 @@ export function layoutCycle(spec: CycleSpec): CycleLayout {
     const p2 = { x: p0.x + (p3.x - p0.x) * 0.65, y: p3.y + offset }
     const path = `M ${p0.x} ${p0.y} C ${p1.x} ${p1.y}, ${p2.x} ${p2.y}, ${p3.x} ${p3.y}`
     const middle = cubicPoint(p0, p1, p2, p3, 0.5)
-    const point = placeLabel(middle, labelWidth || 1, labelHeight, occupied, { width, height })
+    const point = placeLabel(middle, labelWidth || 1, labelHeight, occupied, canvas)
     if (text) occupied.push({ x: point.x, y: point.y, width: labelWidth, height: labelHeight })
     return {
       from: edge.from,
@@ -467,5 +479,5 @@ export function layoutCycle(spec: CycleSpec): CycleLayout {
     }
   })
 
-  return { width, height, nodes: [...boxes.values()], edges }
+  return { width: canvas.width, height: canvas.height, nodes: [...boxes.values()], edges }
 }

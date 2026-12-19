@@ -72,6 +72,41 @@ describe('cycle layout', () => {
       expect(edge.labelWidth).toBeGreaterThan(0)
     }
   })
+
+  it('keeps a four-step Japanese cycle from stacking edge labels', () => {
+    const layout = layoutCycle({
+      type: 'cycle',
+      title: 'カタログ拡充と購入の仮説ループ',
+      nodes: [
+        { id: 'catalog', label: '充実したカタログ' },
+        { id: 'purchase', label: '購入' },
+        { id: 'invoice', label: '請求' },
+        { id: 'lines', label: '請求明細' },
+      ],
+      edges: [
+        { from: 'catalog', to: 'purchase', label: '購入しやすくなる', polarity: '+' },
+        { from: 'purchase', to: 'invoice', label: '請求が残る', polarity: '+' },
+        { from: 'invoice', to: 'lines', label: '選ばれた曲が載る', polarity: '+' },
+        { from: 'lines', to: 'catalog', label: '曲追加の根拠', polarity: '+' },
+      ],
+    })
+    const labels = layout.edges.map((edge) => ({
+      x: edge.labelX,
+      y: edge.labelY,
+      width: edge.labelWidth,
+      height: edge.labelHeight,
+    }))
+    for (const label of labels) {
+      expect(label.x).toBeGreaterThanOrEqual(0)
+      expect(label.y).toBeGreaterThanOrEqual(0)
+      expect(label.x + label.width).toBeLessThanOrEqual(layout.width + 0.5)
+      expect(label.y + label.height).toBeLessThanOrEqual(layout.height + 0.5)
+      for (const node of layout.nodes) expect(overlap(label, node)).toBe(false)
+    }
+    for (let i = 0; i < labels.length; i += 1) {
+      for (let j = i + 1; j < labels.length; j += 1) expect(overlap(labels[i], labels[j])).toBe(false)
+    }
+  })
 })
 
 describe('semantic v2 SSR', () => {
