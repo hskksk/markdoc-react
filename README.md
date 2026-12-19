@@ -120,8 +120,11 @@ Cycle example with an edge label, polarity, a self-loop, and a bidirectional pai
 {% /visual %}
 ````
 
-A self-loop (`from` equals `to`) is a valid edge and is drawn as a curve back to
-the same node. Label it, and label reciprocal pairs, so they are not mistaken for
+A simple loop, with one edge into and out of each node, is drawn as a ring.
+Four nodes sit on the corners, the first node at the top left, and the title
+and caption sit in the middle. A self-loop (`from` equals `to`) or an extra
+branch keeps the layered layout. A self-loop is drawn as a curve back to the
+same node. Label it, and label reciprocal pairs, so they are not mistaken for
 duplicate edges.
 
 Distribution example with two series, a common axis, and illustrative data:
