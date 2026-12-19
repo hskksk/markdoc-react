@@ -581,8 +581,12 @@
 .md-visual-node--tone-1 .md-visual-node-box { fill: #e7e4f8; stroke: #bdb8e2; }
 .md-visual-node--tone-1 .md-visual-node-label { fill: #433e78; }
 .md-visual-node--tone-1 .md-visual-node-detail { fill: #6d6998; }
+.md-visual-node--tone-2 .md-visual-node-box { fill: #f6e3d8; stroke: #e2b8a6; }
+.md-visual-node--tone-2 .md-visual-node-label { fill: #7c4034; }
+.md-visual-node--tone-2 .md-visual-node-detail { fill: #9a6456; }
 .md-visual-cycle-title { font-weight: 700; }
 .md-visual-cycle-caption { fill: var(--markdoc-muted, currentColor); }
+.md-visual-cycle--lens .md-visual-cycle-title { font-weight: 500; fill: #4b5563; }
 
 .md-visual-edge-path { stroke: currentColor; stroke-width: 1.6; }
 .md-visual-edge--ring .md-visual-edge-path {
@@ -591,6 +595,8 @@
   stroke-dasharray: 3.5 3.2;
 }
 .md-visual-edge--ring { color: #4b5563; }
+.md-visual-edge--lens .md-visual-edge-path { stroke: #6b7280; stroke-width: 1.45; }
+.md-visual-edge--lens { color: #4b5563; }
 .md-visual-edge--positive { color: var(--md-visual-positive); }
 .md-visual-edge--negative { color: var(--md-visual-negative); }
 .md-visual-edge--positive .md-visual-edge-path { stroke: var(--md-visual-positive); }

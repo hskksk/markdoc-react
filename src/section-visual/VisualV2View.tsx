@@ -36,7 +36,7 @@ function CycleView({ spec, alt }: { spec: Cycle; alt: string }) {
     <>
       <div className="md-visual-scroll">
         <svg
-          className="md-visual-svg md-visual-cycle"
+          className={`md-visual-svg md-visual-cycle${layout.layout === 'lens' ? ' md-visual-cycle--lens' : ''}`}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           width={layout.width}
           height={layout.height}
@@ -62,7 +62,7 @@ function CycleView({ spec, alt }: { spec: Cycle; alt: string }) {
           {layout.edges.map((edge, i) => (
             <g
               key={`${edge.from}-${edge.to}-${i}`}
-              className={`md-visual-edge md-visual-edge--${edge.marker}${edge.kind === 'ring' ? ' md-visual-edge--ring' : ''}`}
+              className={`md-visual-edge md-visual-edge--${edge.marker}${edge.kind === 'ring' ? ' md-visual-edge--ring' : edge.kind === 'lens' ? ' md-visual-edge--lens' : ''}`}
               data-kind={edge.kind}
             >
               <path
@@ -73,7 +73,7 @@ function CycleView({ spec, alt }: { spec: Cycle; alt: string }) {
               />
               {edge.text ? (
                 <>
-                  {edge.kind === 'ring' ? null : (
+                  {edge.kind === 'ring' || edge.kind === 'lens' ? null : (
                     <rect
                       className="md-visual-edge-label-bg"
                       x={edge.labelX}

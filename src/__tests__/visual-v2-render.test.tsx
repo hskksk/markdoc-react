@@ -184,9 +184,107 @@ describe('cycle layout', () => {
         { from: 'a', to: 'b' },
         { from: 'b', to: 'c' },
         { from: 'b', to: 'a' },
+        { from: 'a', to: 'c' },
       ],
     })
     expect(branched.layout).toBe('layered')
+  })
+
+  it('draws a two-node loop with one outside node as a lens', () => {
+    const layout = layoutCycle({
+      type: 'cycle',
+      title: '睡眠不足は集中力を下げ、さらなる睡眠不足を招く',
+      caption: '悪循環',
+      nodes: [
+        { id: 'sleep', label: '睡眠不足' },
+        { id: 'focus', label: '集中力低下' },
+        { id: 'anxiety', label: '焦り' },
+      ],
+      edges: [
+        { from: 'sleep', to: 'focus', label: '注意力が落ちる', polarity: '+' },
+        { from: 'focus', to: 'sleep', label: '作業が長引く', polarity: '+' },
+        { from: 'anxiety', to: 'sleep', label: '寝つきが悪くなる', polarity: '+' },
+        { from: 'anxiety', to: 'anxiety', label: '自己強化', polarity: '+' },
+      ],
+    })
+    const byId = Object.fromEntries(layout.nodes.map((node) => [node.id, node]))
+    expect(layout.layout).toBe('lens')
+    expect(byId.sleep.cx).toBeLessThan(byId.focus.cx)
+    expect(byId.sleep.cy).toBeCloseTo(byId.focus.cy, 0)
+    expect(byId.anxiety.cy).toBeGreaterThan(byId.sleep.y + byId.sleep.height)
+    expect(byId.anxiety.cx).toBeCloseTo(byId.sleep.cx, 0)
+    expect(byId.sleep.tone).toBe(1)
+    expect(byId.focus.tone).toBe(1)
+    expect(byId.anxiety.tone).toBe(2)
+
+    const upper = layout.edges.find((edge) => edge.from === 'sleep' && edge.to === 'focus')!
+    const lower = layout.edges.find((edge) => edge.from === 'focus' && edge.to === 'sleep')!
+    const link = layout.edges.find((edge) => edge.from === 'anxiety' && edge.to === 'sleep')!
+    const loop = layout.edges.find((edge) => edge.from === 'anxiety' && edge.to === 'anxiety')!
+    expect(upper.kind).toBe('lens')
+    expect(upper.text).toBe('+ 注意力が落ちる')
+    expect(upper.path).toContain('C ')
+    expect(upper.labelY + upper.labelHeight).toBeLessThanOrEqual(byId.sleep.y)
+    expect(lower.path).toContain('C ')
+    expect(lower.labelY).toBeGreaterThanOrEqual(byId.sleep.y + byId.sleep.height)
+    expect(link.path).not.toContain('C ')
+    const linkPoints = link.path.match(/-?\d+(?:\.\d+)?/g)!.map(Number)
+    expect(linkPoints[0]).toBeCloseTo(linkPoints[2], 0)
+    expect(linkPoints[1]).toBeGreaterThan(linkPoints[3])
+    expect(loop.path).toContain('C ')
+    expect(loop.labelX).toBeGreaterThanOrEqual(byId.anxiety.x + byId.anxiety.width)
+    expect(layout.center?.titleLines.join('')).toBe('悪循環')
+
+    const labels = layout.edges.map((edge) => ({
+      x: edge.labelX,
+      y: edge.labelY,
+      width: edge.labelWidth,
+      height: edge.labelHeight,
+    }))
+    const center = layout.center!
+    const centerBox = {
+      x: center.x - center.titleLines.reduce((width, line) => Math.max(width, line.length * 12), 0) / 2,
+      y: center.y - 12,
+      width: center.titleLines.reduce((width, line) => Math.max(width, line.length * 12), 0),
+      height: 24,
+    }
+    for (const label of labels) {
+      expect(label.x).toBeGreaterThanOrEqual(-0.5)
+      expect(label.y).toBeGreaterThanOrEqual(-0.5)
+      expect(label.x + label.width).toBeLessThanOrEqual(layout.width + 0.5)
+      expect(label.y + label.height).toBeLessThanOrEqual(layout.height + 0.5)
+      for (const node of layout.nodes) expect(overlap(label, node)).toBe(false)
+      expect(overlap(label, centerBox)).toBe(false)
+    }
+    for (let i = 0; i < labels.length; i += 1) {
+      for (let j = i + 1; j < labels.length; j += 1) expect(overlap(labels[i], labels[j])).toBe(false)
+    }
+    for (const node of layout.nodes) expect(overlap(node, centerBox)).toBe(false)
+
+    const html = renderToStaticMarkup(
+      <VisualV2View
+        spec={{
+          type: 'cycle',
+          title: '睡眠不足は集中力を下げ、さらなる睡眠不足を招く',
+          caption: '悪循環',
+          nodes: [
+            { id: 'sleep', label: '睡眠不足' },
+            { id: 'focus', label: '集中力低下' },
+            { id: 'anxiety', label: '焦り' },
+          ],
+          edges: [
+            { from: 'sleep', to: 'focus', label: '注意力が落ちる', polarity: '+' },
+            { from: 'focus', to: 'sleep', label: '作業が長引く', polarity: '+' },
+            { from: 'anxiety', to: 'sleep', label: '寝つきが悪くなる', polarity: '+' },
+            { from: 'anxiety', to: 'anxiety', label: '自己強化', polarity: '+' },
+          ],
+        }}
+        alt="睡眠不足の循環"
+      />,
+    )
+    expect(html).toContain('md-visual-cycle--lens')
+    expect(html).toContain('md-visual-edge--lens')
+    expect(html).toContain('md-visual-node--tone-2')
   })
 })
 

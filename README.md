@@ -104,6 +104,7 @@ Cycle example with an edge label, polarity, a self-loop, and a bidirectional pai
 {
   "type": "cycle",
   "title": "睡眠不足は集中力を下げ、さらなる睡眠不足を招く",
+  "caption": "悪循環",
   "nodes": [
     { "id": "sleep", "label": "睡眠不足" },
     { "id": "focus", "label": "集中力低下" },
@@ -122,10 +123,13 @@ Cycle example with an edge label, polarity, a self-loop, and a bidirectional pai
 
 A simple loop, with one edge into and out of each node, is drawn as a ring.
 Four nodes sit on the corners, the first node at the top left, and the title
-and caption sit in the middle. A self-loop (`from` equals `to`) or an extra
-branch keeps the layered layout. A self-loop is drawn as a curve back to the
-same node. Label it, and label reciprocal pairs, so they are not mistaken for
-duplicate edges.
+and caption sit in the middle. A two-node loop with one outside node is drawn
+as a lens: the pair sits left and right, the first edge of the pair runs along
+the upper arc, and the outside node sits under the node it touches. A self-loop
+on that outside node stays beside it. The caption, when it fits, sits between
+the arcs. Any other branch, including a self-loop on one of the pair, keeps
+the layered layout. Label self-loops and reciprocal pairs so they are not
+mistaken for duplicate edges.
 
 Distribution example with two series, a common axis, and illustrative data:
 

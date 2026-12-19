@@ -17,7 +17,7 @@ export type CycleBox = {
   cy: number
   component: number
   layer: number
-  tone?: 0 | 1
+  tone?: 0 | 1 | 2
 }
 
 export type CycleEdgeLayout = {
@@ -26,7 +26,7 @@ export type CycleEdgeLayout = {
   text: string | null
   polarity?: '+' | '-' | 'unknown'
   path: string
-  kind: 'forward' | 'back' | 'side' | 'self' | 'ring'
+  kind: 'forward' | 'back' | 'side' | 'self' | 'ring' | 'lens'
   marker: 'positive' | 'negative' | 'neutral'
   labelX: number
   labelY: number
@@ -39,7 +39,7 @@ export type CycleLayout = {
   height: number
   nodes: CycleBox[]
   edges: CycleEdgeLayout[]
-  layout: 'ring' | 'layered'
+  layout: 'ring' | 'lens' | 'layered'
   center?: {
     x: number
     y: number
@@ -598,6 +598,270 @@ function layoutOrbit(spec: CycleSpec, order: string[]): CycleLayout {
   }
 }
 
+type LensPattern = {
+  left: string
+  right: string
+  feeder: string
+  pairNode: string
+  upper: CycleSpec['edges'][number]
+  lower: CycleSpec['edges'][number]
+  link: CycleSpec['edges'][number]
+  loop: CycleSpec['edges'][number] | null
+  intoPair: boolean
+}
+
+function lensPattern(spec: CycleSpec): LensPattern | null {
+  if (spec.nodes.length !== 3) return null
+  if (new Set(spec.nodes.map((node) => node.id)).size !== 3) return null
+
+  const loops = spec.edges.filter((edge) => edge.from === edge.to)
+  const links = spec.edges.filter((edge) => edge.from !== edge.to)
+  if (loops.length > 1 || links.length !== 3) return null
+
+  const grouped = new Map<string, CycleSpec['edges']>()
+  for (const edge of links) {
+    const key = [edge.from, edge.to].sort().join('\0')
+    const list = grouped.get(key) ?? []
+    list.push(edge)
+    grouped.set(key, list)
+  }
+  if (grouped.size !== 2) return null
+  const entries = [...grouped.entries()]
+  const pairEntry = entries.find(([, list]) => list.length === 2)
+  const singleEntry = entries.find(([, list]) => list.length === 1)
+  if (!pairEntry || !singleEntry) return null
+
+  const [a, b] = pairEntry[0].split('\0')
+  const forward = pairEntry[1].find((edge) => edge.from === a && edge.to === b)
+  const back = pairEntry[1].find((edge) => edge.from === b && edge.to === a)
+  if (!forward || !back) return null
+
+  const link = singleEntry[1][0]
+  const pair = new Set([a, b])
+  const outside = [link.from, link.to].find((id) => !pair.has(id))
+  const pairNode = [link.from, link.to].find((id) => pair.has(id))
+  if (!outside || !pairNode) return null
+  if (loops.length === 1 && loops[0].from !== outside) return null
+
+  const upper = spec.edges.find(
+    (edge) => (edge.from === a && edge.to === b) || (edge.from === b && edge.to === a),
+  )
+  if (!upper) return null
+  const left = upper.from
+  const right = upper.to
+  const lower = spec.edges.find((edge) => edge.from === right && edge.to === left)
+  if (!lower) return null
+
+  return {
+    left,
+    right,
+    feeder: outside,
+    pairNode,
+    upper,
+    lower,
+    link,
+    loop: loops[0] ?? null,
+    intoPair: link.to === pairNode,
+  }
+}
+
+function lensCenter(spec: CycleSpec, maxWidth: number) {
+  const caption = spec.caption?.trim() ?? ''
+  const source = caption || spec.title
+  const lines = wrap(source, maxWidth, 2)
+  const full = source.replace(/\s+/g, ' ').trim()
+  const truncated = Boolean(lines.at(-1)?.endsWith('…')) || lines.join('').length < full.length
+  if (!caption && truncated) return { titleLines: [] as string[], width: 0, height: 0 }
+  return {
+    titleLines: lines,
+    width: Math.max(0, ...lines.map((line) => measure(line))),
+    height: lines.length * 18,
+  }
+}
+
+function widenLensBox(box: CycleBox) {
+  box.width = Math.max(box.width, 112)
+  box.height = Math.max(box.height, 46)
+}
+
+function curve(from: Point, to: Point, bow: number): string {
+  const c1 = { x: from.x + (to.x - from.x) * 0.28, y: from.y + bow }
+  const c2 = { x: from.x + (to.x - from.x) * 0.72, y: to.y + bow }
+  return `M ${round(from.x)} ${round(from.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(to.x)} ${round(to.y)}`
+}
+
+function lensEdge(
+  edge: CycleSpec['edges'][number],
+  text: string | null,
+  path: string,
+  label: Point,
+  size: { width: number; height: number },
+): CycleEdgeLayout {
+  return {
+    from: edge.from,
+    to: edge.to,
+    text,
+    polarity: edge.polarity,
+    path,
+    kind: 'lens',
+    marker: 'neutral',
+    labelX: label.x,
+    labelY: label.y,
+    labelWidth: size.width,
+    labelHeight: size.height || LABEL_HEIGHT,
+  }
+}
+
+function layoutLens(spec: CycleSpec, pattern: LensPattern): CycleLayout {
+  const byId = new Map(spec.nodes.map((node) => [node.id, node]))
+  const left = makeBox(byId.get(pattern.left)!, 0, 0)
+  const right = makeBox(byId.get(pattern.right)!, 0, 0)
+  const feeder = makeBox(byId.get(pattern.feeder)!, 0, 0)
+  widenLensBox(left)
+  widenLensBox(right)
+  widenLensBox(feeder)
+  left.tone = 1
+  right.tone = 1
+  feeder.tone = 2
+
+  const upperText = ringText(pattern.upper)
+  const lowerText = ringText(pattern.lower)
+  const linkText = ringText(pattern.link)
+  const loopText = pattern.loop ? ringText(pattern.loop) : null
+  const upperSize = textSize(upperText)
+  const lowerSize = textSize(lowerText)
+  const linkSize = textSize(linkText)
+  const loopSize = textSize(loopText)
+  const centerCopy = lensCenter(spec, 168)
+  const bulge = 32
+  const gap = Math.max(
+    156,
+    upperSize.width + 48,
+    lowerSize.width + 48,
+    centerCopy.width + 64,
+    bulge + loopSize.width + 36,
+  )
+  const bow = Math.max(36, centerCopy.height + 20)
+  const feederOnLeft = pattern.pairNode === pattern.left
+
+  const leftPad = feederOnLeft
+    ? Math.max(16, 24 + linkSize.width - left.width / 2, 8 + (feeder.width - left.width) / 2)
+    : 20
+  const rowH = Math.max(left.height, right.height)
+  const cy = Math.max(upperSize.height, 0) + 18 + bow * 0.75
+  const topPad = cy - rowH / 2
+  placeBox(left, leftPad, topPad + (rowH - left.height) / 2)
+  placeBox(right, leftPad + left.width + gap, topPad + (rowH - right.height) / 2)
+
+  const anchor = feederOnLeft ? left : right
+  const yUp = left.cy - 8
+  const yDown = left.cy + 8
+  const lowerPeak = yDown + bow * 0.75
+  const lowerLabelY = lowerSize.height ? lowerPeak + 6 : lowerPeak
+  const feederTop = Math.max(left.y + left.height, right.y + right.height, lowerLabelY + lowerSize.height + 8) + 52
+  placeBox(feeder, anchor.cx - feeder.width / 2, feederTop)
+
+  const upperLabel = {
+    x: (left.x + left.width + right.x) / 2 - upperSize.width / 2,
+    y: yUp - bow * 0.75 - upperSize.height - 6,
+  }
+  const lowerLabel = {
+    x: (left.x + left.width + right.x) / 2 - lowerSize.width / 2,
+    y: lowerLabelY,
+  }
+  const linkX = anchor.cx
+  const linkMid = (anchor.y + anchor.height + feeder.y) / 2
+  const linkLabel = {
+    x: feederOnLeft ? linkX - 14 - linkSize.width : linkX + 14,
+    y: linkMid - linkSize.height / 2,
+  }
+  const loopOnRight = feederOnLeft
+  const loopEdgeX = loopOnRight ? feeder.x + feeder.width : feeder.x
+  const loopSign = loopOnRight ? 1 : -1
+  const loopY1 = feeder.y + feeder.height * 0.32
+  const loopY2 = feeder.y + feeder.height * 0.74
+  const loopLabel = {
+    x: loopOnRight ? loopEdgeX + bulge + 8 : loopEdgeX - bulge - 8 - loopSize.width,
+    y: (loopY1 + loopY2) / 2 - loopSize.height / 2,
+  }
+
+  const linkFrom = pattern.intoPair
+    ? { x: linkX, y: feeder.y }
+    : { x: linkX, y: anchor.y + anchor.height }
+  const linkTo = pattern.intoPair
+    ? { x: linkX, y: anchor.y + anchor.height }
+    : { x: linkX, y: feeder.y }
+
+  const edges = spec.edges.map((edge) => {
+    if (edge === pattern.upper) {
+      return lensEdge(
+        edge,
+        upperText,
+        curve({ x: left.x + left.width, y: yUp }, { x: right.x, y: yUp }, -bow),
+        upperLabel,
+        upperSize,
+      )
+    }
+    if (edge === pattern.lower) {
+      return lensEdge(
+        edge,
+        lowerText,
+        curve({ x: right.x, y: yDown }, { x: left.x + left.width, y: yDown }, bow),
+        lowerLabel,
+        lowerSize,
+      )
+    }
+    if (edge === pattern.link) {
+      return lensEdge(
+        edge,
+        linkText,
+        `M ${round(linkFrom.x)} ${round(linkFrom.y)} L ${round(linkTo.x)} ${round(linkTo.y)}`,
+        linkLabel,
+        linkSize,
+      )
+    }
+    return lensEdge(
+      edge,
+      loopText,
+      `M ${round(loopEdgeX)} ${round(loopY1)} C ${round(loopEdgeX + loopSign * bulge)} ${round(loopY1 - 10)}, ${round(loopEdgeX + loopSign * (bulge + 2))} ${round(loopY2 + 12)}, ${round(loopEdgeX)} ${round(loopY2)}`,
+      loopLabel,
+      loopSize,
+    )
+  })
+
+  const bounds = [
+    left,
+    right,
+    feeder,
+    ...edges.map((edge) => ({
+      x: edge.labelX,
+      y: edge.labelY,
+      width: edge.labelWidth,
+      height: edge.labelHeight,
+    })),
+    ...(centerCopy.titleLines.length
+      ? [{ x: left.x + left.width + gap / 2 - centerCopy.width / 2, y: cy - centerCopy.height / 2, width: centerCopy.width, height: centerCopy.height }]
+      : []),
+  ]
+  const width = Math.max(...bounds.map((item) => item.x + item.width)) + 16
+  const height = Math.max(...bounds.map((item) => item.y + item.height)) + 16
+  return {
+    width: Math.ceil(width),
+    height: Math.ceil(height),
+    nodes: spec.nodes.map((node) => (node.id === left.id ? left : node.id === right.id ? right : feeder)),
+    edges,
+    layout: 'lens',
+    center: centerCopy.titleLines.length
+      ? {
+          x: left.x + left.width + gap / 2,
+          y: cy,
+          titleLines: centerCopy.titleLines,
+          captionLines: [],
+        }
+      : undefined,
+  }
+}
+
 function layoutLayered(spec: CycleSpec): CycleLayout {
   const { groups, componentOf } = stronglyConnectedComponents(spec.nodes, spec.edges)
   const { levels, backEdges } = componentLevels(spec.nodes, spec.edges, groups, componentOf)
@@ -804,8 +1068,12 @@ function layoutLayered(spec: CycleSpec): CycleLayout {
 
 export function layoutCycle(spec: CycleSpec): CycleLayout {
   const order = simpleCycleOrder(spec)
-  if (!order) return layoutLayered(spec)
-  if (order.length === 2) return layoutPair(spec, order)
-  if (order.length === 4) return layoutRectangle(spec, order)
-  return layoutOrbit(spec, order)
+  if (order) {
+    if (order.length === 2) return layoutPair(spec, order)
+    if (order.length === 4) return layoutRectangle(spec, order)
+    return layoutOrbit(spec, order)
+  }
+  const lens = lensPattern(spec)
+  if (lens) return layoutLens(spec, lens)
+  return layoutLayered(spec)
 }
