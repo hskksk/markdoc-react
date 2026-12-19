@@ -62,7 +62,7 @@ function CycleView({ spec, alt }: { spec: Cycle; alt: string }) {
           {layout.edges.map((edge, i) => (
             <g
               key={`${edge.from}-${edge.to}-${i}`}
-              className={`md-visual-edge md-visual-edge--${edge.marker}`}
+              className={`md-visual-edge md-visual-edge--${edge.marker}${edge.kind === 'ring' ? ' md-visual-edge--ring' : ''}`}
               data-kind={edge.kind}
             >
               <path
@@ -73,14 +73,16 @@ function CycleView({ spec, alt }: { spec: Cycle; alt: string }) {
               />
               {edge.text ? (
                 <>
-                  <rect
-                    className="md-visual-edge-label-bg"
-                    x={edge.labelX}
-                    y={edge.labelY}
-                    width={edge.labelWidth}
-                    height={edge.labelHeight}
-                    rx={4}
-                  />
+                  {edge.kind === 'ring' ? null : (
+                    <rect
+                      className="md-visual-edge-label-bg"
+                      x={edge.labelX}
+                      y={edge.labelY}
+                      width={edge.labelWidth}
+                      height={edge.labelHeight}
+                      rx={4}
+                    />
+                  )}
                   <text
                     className="md-visual-edge-label"
                     x={edge.labelX + edge.labelWidth / 2}
@@ -94,24 +96,62 @@ function CycleView({ spec, alt }: { spec: Cycle; alt: string }) {
               ) : null}
             </g>
           ))}
-          {layout.nodes.map((node) => (
-            <g key={node.id} className="md-visual-node">
+          {layout.center
+            ? (() => {
+                const center = layout.center
+                const block =
+                  center.titleLines.length * 18 + (center.captionLines.length ? center.captionLines.length * 15 + 6 : 0)
+                return (
+                  <g className="md-visual-cycle-center">
+                    {center.titleLines.map((line, i) => (
+                      <text
+                        key={`title-${i}`}
+                        className="md-visual-cycle-title"
+                        x={center.x}
+                        y={center.y - block / 2 + 13 + i * 18}
+                        textAnchor="middle"
+                        fontSize={14}
+                      >
+                        {line}
+                      </text>
+                    ))}
+                    {center.captionLines.map((line, i) => (
+                      <text
+                        key={`caption-${i}`}
+                        className="md-visual-cycle-caption"
+                        x={center.x}
+                        y={center.y - block / 2 + center.titleLines.length * 18 + 16 + i * 15}
+                        textAnchor="middle"
+                        fontSize={11}
+                      >
+                        {line}
+                      </text>
+                    ))}
+                  </g>
+                )
+              })()
+            : null}
+          {layout.nodes.map((node) => {
+            const block = node.lines.length * 16 + node.detailLines.length * 14 + (node.detailLines.length ? 2 : 0)
+            const labelBaseline = node.y + (node.height - block) / 2 + 12
+            return (
+            <g key={node.id} className={node.tone === undefined ? 'md-visual-node' : `md-visual-node md-visual-node--tone-${node.tone}`}>
               <rect
                 className="md-visual-node-box"
                 x={node.x}
                 y={node.y}
                 width={node.width}
                 height={node.height}
-                rx={9}
+                rx={12}
               />
               {node.lines.map((line, i) => (
                 <text
                   key={`label-${i}`}
                   className="md-visual-node-label"
                   x={node.cx}
-                  y={node.y + 16 + i * 16}
+                  y={labelBaseline + i * 16}
                   textAnchor="middle"
-                  fontSize={12}
+                  fontSize={13}
                 >
                   {line}
                 </text>
@@ -121,15 +161,16 @@ function CycleView({ spec, alt }: { spec: Cycle; alt: string }) {
                   key={`detail-${i}`}
                   className="md-visual-node-detail"
                   x={node.cx}
-                  y={node.y + 16 + node.lines.length * 16 + i * 14}
+                  y={labelBaseline + node.lines.length * 16 + 2 + i * 14}
                   textAnchor="middle"
-                  fontSize={10}
+                  fontSize={11}
                 >
                   {line}
                 </text>
               ))}
             </g>
-          ))}
+            )
+          })}
         </svg>
       </div>
       <div className="md-visual-key" aria-hidden="true">

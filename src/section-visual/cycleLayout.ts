@@ -17,6 +17,7 @@ export type CycleBox = {
   cy: number
   component: number
   layer: number
+  tone?: 0 | 1
 }
 
 export type CycleEdgeLayout = {
@@ -25,7 +26,7 @@ export type CycleEdgeLayout = {
   text: string | null
   polarity?: '+' | '-' | 'unknown'
   path: string
-  kind: 'forward' | 'back' | 'side' | 'self'
+  kind: 'forward' | 'back' | 'side' | 'self' | 'ring'
   marker: 'positive' | 'negative' | 'neutral'
   labelX: number
   labelY: number
@@ -38,6 +39,13 @@ export type CycleLayout = {
   height: number
   nodes: CycleBox[]
   edges: CycleEdgeLayout[]
+  layout: 'ring' | 'layered'
+  center?: {
+    x: number
+    y: number
+    titleLines: string[]
+    captionLines: string[]
+  }
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -278,7 +286,319 @@ function placeLabel(
   return { x: rect.x, y: rect.y }
 }
 
-export function layoutCycle(spec: CycleSpec): CycleLayout {
+function simpleCycleOrder(spec: CycleSpec): string[] | null {
+  const count = spec.nodes.length
+  if (count < 2 || spec.edges.length !== count) return null
+  const next = new Map<string, string>()
+  const incoming = new Map<string, number>()
+  for (const edge of spec.edges) {
+    if (edge.from === edge.to || next.has(edge.from)) return null
+    next.set(edge.from, edge.to)
+    incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1)
+  }
+  if (next.size !== count) return null
+  for (const node of spec.nodes) {
+    if (incoming.get(node.id) !== 1) return null
+  }
+  const order: string[] = []
+  let current = spec.nodes[0].id
+  for (let index = 0; index < count; index += 1) {
+    order.push(current)
+    const step = next.get(current)
+    if (!step) return null
+    current = step
+  }
+  return current === spec.nodes[0].id ? order : null
+}
+
+function ringText(edge: CycleSpec['edges'][number]): string | null {
+  const mark = edge.polarity === 'unknown' ? '?' : edge.polarity
+  const parts = [mark, edge.label].filter((part): part is string => Boolean(part))
+  return parts.length ? parts.join(' ') : null
+}
+
+function textSize(text: string | null): { width: number; height: number } {
+  if (!text) return { width: 0, height: 0 }
+  return { width: Math.ceil(measure(text)), height: LABEL_HEIGHT }
+}
+
+function centerCopy(spec: CycleSpec, maxWidth: number) {
+  const titleLines = wrap(spec.title, maxWidth, 3)
+  const captionLines = spec.caption ? wrap(spec.caption, maxWidth, 3) : []
+  const width = Math.max(1, ...titleLines.map(measure), ...captionLines.map((line) => measure(line)))
+  const height = titleLines.length * 18 + (captionLines.length ? captionLines.length * 15 + 6 : 0)
+  return { titleLines, captionLines, width, height }
+}
+
+function placeBox(box: CycleBox, x: number, y: number) {
+  box.x = x
+  box.y = y
+  box.cx = x + box.width / 2
+  box.cy = y + box.height / 2
+}
+
+function ringBoxes(spec: CycleSpec, order: string[]): CycleBox[] {
+  return order.map((id, index) => {
+    const box = makeBox(spec.nodes.find((node) => node.id === id)!, 0, 0)
+    box.tone = (index % 2) as 0 | 1
+    return box
+  })
+}
+
+function cycleEdges(spec: CycleSpec, order: string[]): CycleSpec['edges'] {
+  return order.map((from, index) => {
+    const to = order[(index + 1) % order.length]
+    return spec.edges.find((edge) => edge.from === from && edge.to === to)!
+  })
+}
+
+function ringEdge(
+  edge: CycleSpec['edges'][number],
+  text: string | null,
+  from: Point,
+  to: Point,
+  label: Point,
+  size: { width: number; height: number },
+): CycleEdgeLayout {
+  return {
+    from: edge.from,
+    to: edge.to,
+    text,
+    polarity: edge.polarity,
+    path: `M ${round(from.x)} ${round(from.y)} L ${round(to.x)} ${round(to.y)}`,
+    kind: 'ring',
+    marker: 'neutral',
+    labelX: label.x,
+    labelY: label.y,
+    labelWidth: size.width,
+    labelHeight: size.height || LABEL_HEIGHT,
+  }
+}
+
+function round(value: number): number {
+  return Math.round(value * 10) / 10
+}
+
+function rectBorder(box: CycleBox, toward: Point): Point {
+  const dx = toward.x - box.cx
+  const dy = toward.y - box.cy
+  if (dx === 0 && dy === 0) return { x: box.cx, y: box.cy }
+  const scale = Math.min(
+    dx === 0 ? Infinity : box.width / 2 / Math.abs(dx),
+    dy === 0 ? Infinity : box.height / 2 / Math.abs(dy),
+  )
+  return { x: box.cx + dx * scale, y: box.cy + dy * scale }
+}
+
+function layoutPair(spec: CycleSpec, order: string[]): CycleLayout {
+  const boxes = ringBoxes(spec, order)
+  const [left, right] = boxes
+  const edges = cycleEdges(spec, order)
+  const texts = edges.map(ringText)
+  const sizes = texts.map(textSize)
+  const gap = Math.max(112, sizes[0].width + 28, sizes[1].width + 28)
+  const topPad = Math.max(20, sizes[0].height + 14)
+  const row = Math.max(left.height, right.height)
+  placeBox(left, 20, topPad + (row - left.height) / 2)
+  placeBox(right, 20 + left.width + gap, topPad + (row - right.height) / 2)
+  const yUpper = Math.min(left.y, right.y) + 12
+  const yLower = Math.max(left.y + left.height, right.y + right.height) - 12
+  const mid = (left.x + left.width + right.x) / 2
+  const laid = [
+    ringEdge(edges[0], texts[0], { x: left.x + left.width, y: yUpper }, { x: right.x, y: yUpper }, {
+      x: mid - sizes[0].width / 2,
+      y: yUpper - sizes[0].height - 6,
+    }, sizes[0]),
+    ringEdge(edges[1], texts[1], { x: right.x, y: yLower }, { x: left.x + left.width, y: yLower }, {
+      x: mid - sizes[1].width / 2,
+      y: yLower + 6,
+    }, sizes[1]),
+  ]
+  return {
+    width: Math.ceil(right.x + right.width + 20),
+    height: Math.ceil(topPad + row + Math.max(20, sizes[1].height + 14)),
+    nodes: boxes,
+    edges: laid,
+    layout: 'ring',
+  }
+}
+
+function layoutRectangle(spec: CycleSpec, order: string[]): CycleLayout {
+  const boxes = ringBoxes(spec, order)
+  const [topLeft, topRight, bottomRight, bottomLeft] = boxes
+  const edges = cycleEdges(spec, order)
+  const texts = edges.map(ringText)
+  const sizes = texts.map(textSize)
+  const center = centerCopy(spec, 220)
+  const hGap = Math.max(112, center.width + 40, sizes[0].width + 24, sizes[2].width + 24)
+  const vGap = Math.max(92, center.height + 40)
+  const leftCol = Math.max(topLeft.width, bottomLeft.width)
+  const rightCol = Math.max(topRight.width, bottomRight.width)
+  const topRow = Math.max(topLeft.height, topRight.height)
+  const bottomRow = Math.max(bottomLeft.height, bottomRight.height)
+  const leftPad = Math.max(20, sizes[3].width + 14)
+  const rightPad = Math.max(20, sizes[1].width + 14)
+  const topPad = 18
+  const rightEdge = leftPad + leftCol + hGap + rightCol
+  placeBox(topLeft, leftPad, topPad + (topRow - topLeft.height) / 2)
+  placeBox(bottomLeft, leftPad, topPad + topRow + vGap + (bottomRow - bottomLeft.height) / 2)
+  placeBox(topRight, rightEdge - topRight.width, topPad + (topRow - topRight.height) / 2)
+  placeBox(bottomRight, rightEdge - bottomRight.width, topPad + topRow + vGap + (bottomRow - bottomRight.height) / 2)
+
+  const yTop = (topLeft.cy + topRight.cy) / 2
+  const yBottom = (bottomLeft.cy + bottomRight.cy) / 2
+  const xLeft = leftPad + 16
+  const xRight = rightEdge - 16
+  const laid = [
+    ringEdge(
+      edges[0],
+      texts[0],
+      { x: topLeft.x + topLeft.width, y: yTop },
+      { x: topRight.x, y: yTop },
+      { x: (topLeft.x + topLeft.width + topRight.x) / 2 - sizes[0].width / 2, y: yTop - sizes[0].height - 7 },
+      sizes[0],
+    ),
+    ringEdge(
+      edges[1],
+      texts[1],
+      { x: xRight, y: topRight.y + topRight.height },
+      { x: xRight, y: bottomRight.y },
+      { x: rightEdge + 8, y: (topRight.y + topRight.height + bottomRight.y) / 2 - sizes[1].height / 2 },
+      sizes[1],
+    ),
+    ringEdge(
+      edges[2],
+      texts[2],
+      { x: bottomRight.x, y: yBottom },
+      { x: bottomLeft.x + bottomLeft.width, y: yBottom },
+      { x: (bottomRight.x + bottomLeft.x + bottomLeft.width) / 2 - sizes[2].width / 2, y: yBottom - sizes[2].height - 7 },
+      sizes[2],
+    ),
+    ringEdge(
+      edges[3],
+      texts[3],
+      { x: xLeft, y: bottomLeft.y },
+      { x: xLeft, y: topLeft.y + topLeft.height },
+      { x: leftPad - sizes[3].width - 8, y: (bottomLeft.y + topLeft.y + topLeft.height) / 2 - sizes[3].height / 2 },
+      sizes[3],
+    ),
+  ]
+  return {
+    width: Math.ceil(rightEdge + rightPad),
+    height: Math.ceil(topPad + topRow + vGap + bottomRow + 18),
+    nodes: boxes,
+    edges: laid,
+    layout: 'ring',
+    center: {
+      x: leftPad + leftCol + hGap / 2,
+      y: topPad + topRow + vGap / 2,
+      titleLines: center.titleLines,
+      captionLines: center.captionLines,
+    },
+  }
+}
+
+function layoutOrbit(spec: CycleSpec, order: string[]): CycleLayout {
+  const boxes = ringBoxes(spec, order)
+  const count = boxes.length
+  const angles = boxes.map((_, index) => -Math.PI / 2 + (2 * Math.PI * index) / count)
+  const center = centerCopy(spec, 200)
+  let rx = Math.max(160, center.width)
+  let ry = Math.max(120, center.height + 36)
+  const separated = () => {
+    for (let index = 0; index < count; index += 1) {
+      const next = (index + 1) % count
+      const dx = (Math.cos(angles[next]) - Math.cos(angles[index])) * rx
+      const dy = (Math.sin(angles[next]) - Math.sin(angles[index])) * ry
+      const tight =
+        Math.abs(dx) < (boxes[index].width + boxes[next].width) / 2 + 40 &&
+        Math.abs(dy) < (boxes[index].height + boxes[next].height) / 2 + 32
+      if (tight) return false
+      const reach = Math.hypot(Math.cos(angles[index]) * rx, Math.sin(angles[index]) * ry)
+      const boxReach = Math.hypot(boxes[index].width, boxes[index].height) / 2
+      if (reach < boxReach + Math.hypot(center.width, center.height) / 2 + 18) return false
+    }
+    return true
+  }
+  for (let step = 0; step < 16 && !separated(); step += 1) {
+    rx *= 1.16
+    ry *= 1.16
+  }
+  boxes.forEach((box, index) => {
+    const cx = Math.cos(angles[index]) * rx
+    const cy = Math.sin(angles[index]) * ry
+    placeBox(box, cx - box.width / 2, cy - box.height / 2)
+  })
+  const edges = cycleEdges(spec, order)
+  const texts = edges.map(ringText)
+  const sizes = texts.map(textSize)
+  const geometry = edges.map((edge, index) => {
+    const from = boxes[index]
+    const to = boxes[(index + 1) % count]
+    const start = rectBorder(from, { x: to.cx, y: to.cy })
+    const end = rectBorder(to, { x: from.cx, y: from.cy })
+    const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+    let push = 14 + sizes[index].height / 2
+    let label = { x: mid.x, y: mid.y }
+    for (let step = 0; step < 8; step += 1) {
+      const length = Math.hypot(mid.x, mid.y) || 1
+      label = {
+        x: mid.x + (mid.x / length) * push - sizes[index].width / 2,
+        y: mid.y + (mid.y / length) * push - sizes[index].height / 2,
+      }
+      const rect = {
+        x: label.x,
+        y: label.y,
+        width: Math.max(sizes[index].width, 1),
+        height: Math.max(sizes[index].height, 1),
+      }
+      if (!boxes.some((box) => overlaps(rect, box))) break
+      push += 18
+    }
+    return { edge, text: texts[index], size: sizes[index], start, end, label }
+  })
+  const bounds = [
+    ...boxes,
+    ...geometry.map((item) => ({
+      x: item.label.x,
+      y: item.label.y,
+      width: item.size.width,
+      height: item.size.height,
+    })),
+    { x: -center.width / 2, y: -center.height / 2, width: center.width, height: center.height },
+  ]
+  const minX = Math.min(...bounds.map((item) => item.x))
+  const minY = Math.min(...bounds.map((item) => item.y))
+  const maxX = Math.max(...bounds.map((item) => item.x + item.width))
+  const maxY = Math.max(...bounds.map((item) => item.y + item.height))
+  const dx = 16 - minX
+  const dy = 16 - minY
+  for (const box of boxes) placeBox(box, box.x + dx, box.y + dy)
+  return {
+    width: Math.ceil(maxX + dx + 16),
+    height: Math.ceil(maxY + dy + 16),
+    nodes: boxes,
+    edges: geometry.map((item) =>
+      ringEdge(
+        item.edge,
+        item.text,
+        { x: item.start.x + dx, y: item.start.y + dy },
+        { x: item.end.x + dx, y: item.end.y + dy },
+        { x: item.label.x + dx, y: item.label.y + dy },
+        item.size,
+      ),
+    ),
+    layout: 'ring',
+    center: {
+      x: dx,
+      y: dy,
+      titleLines: center.titleLines,
+      captionLines: center.captionLines,
+    },
+  }
+}
+
+function layoutLayered(spec: CycleSpec): CycleLayout {
   const { groups, componentOf } = stronglyConnectedComponents(spec.nodes, spec.edges)
   const { levels, backEdges } = componentLevels(spec.nodes, spec.edges, groups, componentOf)
   const lanes = Math.min(backEdges, 8)
@@ -479,5 +799,13 @@ export function layoutCycle(spec: CycleSpec): CycleLayout {
     }
   })
 
-  return { width: canvas.width, height: canvas.height, nodes: [...boxes.values()], edges }
+  return { width: canvas.width, height: canvas.height, nodes: [...boxes.values()], edges, layout: 'layered' }
+}
+
+export function layoutCycle(spec: CycleSpec): CycleLayout {
+  const order = simpleCycleOrder(spec)
+  if (!order) return layoutLayered(spec)
+  if (order.length === 2) return layoutPair(spec, order)
+  if (order.length === 4) return layoutRectangle(spec, order)
+  return layoutOrbit(spec, order)
 }

@@ -76,36 +76,117 @@ describe('cycle layout', () => {
   it('keeps a four-step Japanese cycle from stacking edge labels', () => {
     const layout = layoutCycle({
       type: 'cycle',
-      title: 'カタログ拡充と購入の仮説ループ',
+      title: '好循環（仮説）',
+      caption: '観測した因果ではない',
       nodes: [
-        { id: 'catalog', label: '充実したカタログ' },
-        { id: 'purchase', label: '購入' },
-        { id: 'invoice', label: '請求' },
-        { id: 'lines', label: '請求明細' },
+        { id: 'catalog', label: '充実したカタログ', detail: 'Track' },
+        { id: 'purchase', label: '購入', detail: '購入の申込' },
+        { id: 'invoice', label: '請求', detail: 'Invoice' },
+        { id: 'lines', label: '請求明細', detail: 'InvoiceLine' },
       ],
       edges: [
-        { from: 'catalog', to: 'purchase', label: '購入しやすくなる', polarity: '+' },
+        { from: 'catalog', to: 'purchase', label: '購入が増える', polarity: '+' },
         { from: 'purchase', to: 'invoice', label: '請求が残る', polarity: '+' },
-        { from: 'invoice', to: 'lines', label: '選ばれた曲が載る', polarity: '+' },
+        { from: 'invoice', to: 'lines', label: '明細が増える', polarity: '+' },
         { from: 'lines', to: 'catalog', label: '曲追加の根拠', polarity: '+' },
       ],
     })
+    const byId = Object.fromEntries(layout.nodes.map((node) => [node.id, node]))
+    expect(layout.layout).toBe('ring')
+    expect(byId.catalog.cx).toBeLessThan(byId.purchase.cx)
+    expect(byId.lines.cx).toBeLessThan(byId.invoice.cx)
+    expect(byId.catalog.cy).toBeLessThan(byId.lines.cy)
+    expect(byId.purchase.cy).toBeLessThan(byId.invoice.cy)
+    expect(byId.catalog.cy).toBeCloseTo(byId.purchase.cy, 0)
+    expect(byId.lines.cy).toBeCloseTo(byId.invoice.cy, 0)
+    const top = layout.edges.find((edge) => edge.from === 'catalog')!
+    expect(top.kind).toBe('ring')
+    expect(top.text).toBe('+ 購入が増える')
+    expect(top.path.startsWith('M ')).toBe(true)
+    expect(top.path).not.toContain('C ')
+    expect(top.labelY + top.labelHeight).toBeLessThanOrEqual(byId.catalog.cy)
+    const right = layout.edges.find((edge) => edge.from === 'purchase')!
+    expect(right.labelX).toBeGreaterThanOrEqual(byId.purchase.x + byId.purchase.width)
+    expect(layout.center?.titleLines.join('')).toContain('好循環')
+    expect(layout.center?.captionLines.join('')).toContain('観測した因果ではない')
     const labels = layout.edges.map((edge) => ({
       x: edge.labelX,
       y: edge.labelY,
       width: edge.labelWidth,
       height: edge.labelHeight,
     }))
+    const center = layout.center!
+    const centerBox = {
+      x: center.x - 80,
+      y: center.y - 24,
+      width: 160,
+      height: 48,
+    }
     for (const label of labels) {
-      expect(label.x).toBeGreaterThanOrEqual(0)
-      expect(label.y).toBeGreaterThanOrEqual(0)
+      expect(label.x).toBeGreaterThanOrEqual(-0.5)
+      expect(label.y).toBeGreaterThanOrEqual(-0.5)
       expect(label.x + label.width).toBeLessThanOrEqual(layout.width + 0.5)
       expect(label.y + label.height).toBeLessThanOrEqual(layout.height + 0.5)
       for (const node of layout.nodes) expect(overlap(label, node)).toBe(false)
+      expect(overlap(label, centerBox)).toBe(false)
     }
     for (let i = 0; i < labels.length; i += 1) {
       for (let j = i + 1; j < labels.length; j += 1) expect(overlap(labels[i], labels[j])).toBe(false)
     }
+    for (const node of layout.nodes) expect(overlap(node, centerBox)).toBe(false)
+  })
+
+  it('draws other simple cycles as a ring and leaves branches layered', () => {
+    const triangle = layoutCycle({
+      type: 'cycle',
+      title: '三つの循環',
+      nodes: [
+        { id: 'a', label: '需要' },
+        { id: 'b', label: '供給' },
+        { id: 'c', label: '価格' },
+      ],
+      edges: [
+        { from: 'a', to: 'b', label: '増やす', polarity: '+' },
+        { from: 'b', to: 'c', label: '下げる', polarity: '-' },
+        { from: 'c', to: 'a', label: '抑える', polarity: '-' },
+      ],
+    })
+    expect(triangle.layout).toBe('ring')
+    expect(triangle.edges.every((edge) => edge.kind === 'ring')).toBe(true)
+    expect(triangle.center).toBeTruthy()
+    const five = layoutCycle({
+      type: 'cycle',
+      title: '五つの循環',
+      nodes: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, label: id.toUpperCase() })),
+      edges: [
+        { from: 'a', to: 'b', polarity: '+' },
+        { from: 'b', to: 'c', polarity: '+' },
+        { from: 'c', to: 'd', polarity: '+' },
+        { from: 'd', to: 'e', polarity: '+' },
+        { from: 'e', to: 'a', polarity: '+' },
+      ],
+    })
+    expect(five.layout).toBe('ring')
+    for (const node of five.nodes) {
+      for (const other of five.nodes) {
+        if (other !== node) expect(overlap(node, other)).toBe(false)
+      }
+    }
+    const branched = layoutCycle({
+      type: 'cycle',
+      title: '枝分かれ',
+      nodes: [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+      ],
+      edges: [
+        { from: 'a', to: 'b' },
+        { from: 'b', to: 'c' },
+        { from: 'b', to: 'a' },
+      ],
+    })
+    expect(branched.layout).toBe('layered')
   })
 })
 
